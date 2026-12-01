@@ -96,6 +96,10 @@ object SpotifyPlaylistImporter {
         return SpotifyTrackMatcher.rankCandidates(source, candidates.values.toList()).take(15)
     }
 
+    fun reloadManualMatches() {
+        manualMatches.reload()
+    }
+
     fun rememberManualMatch(
         source: SpotifySourceTrack,
         track: MusicSearchEntry.Track,

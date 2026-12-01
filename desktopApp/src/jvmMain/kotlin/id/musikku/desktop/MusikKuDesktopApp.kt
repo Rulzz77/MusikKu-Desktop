@@ -97,6 +97,7 @@ import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
+import id.musikku.desktop.backup.DesktopBackupRepository
 import id.musikku.desktop.lyrics.DesktopLyricsRepository
 import id.musikku.desktop.lyrics.DesktopLyricsTranslation
 import id.musikku.desktop.lyrics.LyricsPage
@@ -180,6 +181,9 @@ fun MusikKuDesktopApp() {
         mutableStateOf(initialLibrary.exceptionOrNull()?.let { "Library lokal tidak dapat dibaca: ${it.message ?: "file tidak valid"}" })
     }
     var libraryNotice by remember { mutableStateOf<String?>(null) }
+    var backupNotice by remember { mutableStateOf<String?>(null) }
+    var restoreCandidate by remember { mutableStateOf<File?>(null) }
+    val backupRepository = remember { DesktopBackupRepository() }
     var trackToAddToPlaylist by remember { mutableStateOf<MusicSearchEntry.Track?>(null) }
     var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
 
@@ -194,6 +198,44 @@ fun MusikKuDesktopApp() {
             libraryError = message
             message
         }
+    }
+
+    fun createLibraryBackup() {
+        val selectedFile = chooseBackupSaveFile() ?: return
+        val target = if (selectedFile.name.endsWith(".zip", ignoreCase = true)) {
+            selectedFile
+        } else {
+            File(selectedFile.parentFile, selectedFile.name + ".musikku.zip")
+        }
+        runCatching { backupRepository.createBackup(target.toPath()) }
+            .onSuccess { summary ->
+                backupNotice = "Backup berhasil: " + summary.playlistCount + " playlist, " +
+                    summary.trackCount + " lagu, " + summary.manualCorrectionCount +
+                    " koreksi Spotify. File: " + target.name
+            }
+            .onFailure { failure ->
+                backupNotice = "Backup gagal: " + (failure.message ?: "kesalahan file")
+            }
+    }
+
+    fun selectLibraryBackupToRestore() {
+        restoreCandidate = chooseBackupFile()
+    }
+
+    fun restoreSelectedBackup() {
+        val selectedFile = restoreCandidate ?: return
+        runCatching {
+            val summary = backupRepository.restoreBackup(selectedFile.toPath())
+            playlists = libraryRepository.load()
+            libraryError = null
+            SpotifyPlaylistImporter.reloadManualMatches()
+            libraryNotice = "Restore berhasil: " + summary.playlistCount + " playlist dan " +
+                summary.trackCount + " lagu dipulihkan."
+            backupNotice = "Data lokal sudah dipulihkan dari " + selectedFile.name + "."
+        }.onFailure { failure ->
+            backupNotice = "Restore gagal: " + (failure.message ?: "kesalahan file")
+        }
+        restoreCandidate = null
     }
 
     fun addTrackToPlaylist(playlistId: String, track: MusicSearchEntry.Track): String? {
@@ -567,7 +609,11 @@ fun MusikKuDesktopApp() {
                                 },
                                 onPlayTrack = playSavedTrack,
                             )
-                            Destination.Settings -> SettingsPage()
+                            Destination.Settings -> SettingsPage(
+                                backupNotice = backupNotice,
+                                onCreateBackup = ::createLibraryBackup,
+                                onRestoreBackup = ::selectLibraryBackupToRestore,
+                            )
                         }
                     }
 
@@ -629,6 +675,27 @@ fun MusikKuDesktopApp() {
                     sleepTimer.cancel()
                     sleepTimerRevision += 1
                     showSleepTimerDialog = false
+                },
+            )
+        }
+
+        restoreCandidate?.let { backupFile ->
+            AlertDialog(
+                onDismissRequest = { restoreCandidate = null },
+                title = { Text("Pulihkan backup?") },
+                text = {
+                    Text(
+                        "Library dan koreksi manual Spotify saat ini akan diganti dengan data dari " +
+                            backupFile.name + ". File musik asli tidak disalin; file lokal tetap memakai lokasi lamanya.",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                    )
+                },
+                confirmButton = {
+                    Button(onClick = ::restoreSelectedBackup) { Text("Pulihkan data") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { restoreCandidate = null }) { Text("Batal") }
                 },
             )
         }
@@ -1764,7 +1831,11 @@ private fun PlaybackQueueRow(
 }
 
 @Composable
-private fun SettingsPage() {
+private fun SettingsPage(
+    backupNotice: String?,
+    onCreateBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1795,6 +1866,32 @@ private fun SettingsPage() {
                 "Download" to "Antrian dan pengelolaan file",
             ),
         )
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Backup & Restore", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "Cadangkan playlist YouTube Music, referensi file lokal, dan koreksi manual Spotify. Restore akan mengganti data Library saat ini.",
+                    color = MutedText,
+                    fontSize = 10.sp,
+                    lineHeight = 16.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCreateBackup) {
+                        Text("Buat backup", fontSize = 10.sp)
+                    }
+                    TextButton(onClick = onRestoreBackup) {
+                        Text("Pulihkan backup", fontSize = 10.sp)
+                    }
+                }
+                backupNotice?.let { notice ->
+                    Text(notice, color = PrimaryText, fontSize = 10.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+
         SettingsGroup(
             title = "Lisensi & legal",
             rows = listOf(
@@ -2024,6 +2121,27 @@ private fun formatSleepTimerLabel(remainingMs: Long): String {
     val minutes = (totalSeconds / 60L).toString().padStart(2, '0')
     val seconds = (totalSeconds % 60L).toString().padStart(2, '0')
     return "Sleep " + minutes + ":" + seconds
+}
+
+private fun chooseBackupSaveFile(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Simpan backup MusikKu"
+        dialogType = JFileChooser.SAVE_DIALOG
+        isAcceptAllFileFilterUsed = false
+        fileFilter = FileNameExtensionFilter("Backup MusikKu (*.zip)", "zip")
+        selectedFile = File("MusikKu-Backup.musikku.zip")
+    }
+    return if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+}
+
+private fun chooseBackupFile(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Pilih file backup MusikKu"
+        dialogType = JFileChooser.OPEN_DIALOG
+        isAcceptAllFileFilterUsed = false
+        fileFilter = FileNameExtensionFilter("Backup MusikKu (*.zip)", "zip")
+    }
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
 }
 
 private fun chooseAudioFile(): File? {
