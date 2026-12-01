@@ -1,10 +1,12 @@
 package id.musikku.desktop.backup
 
+import id.musikku.desktop.download.OfflineLibraryRepository
 import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
@@ -13,12 +15,21 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class DesktopBackupRepositoryTest {
+    private fun sha256ForTest(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     @Test
     fun backupAndRestoreRoundTripsLibraryAndManualCorrections() {
         val directory = Files.createTempDirectory("musikku-backup-roundtrip")
         try {
             val libraryFile = directory.resolve("data/library.json")
             val manualFile = directory.resolve("data/spotify-manual-matches.json")
+            val offlineDirectory = directory.resolve("data/OfflineMusic")
+            val offlineSource = directory.resolve("source-song.flac")
+            val originalAudio = byteArrayOf(3, 7, 11, 19, 23, 29)
+            Files.write(offlineSource, originalAudio)
+            val offlineRepository = OfflineLibraryRepository(offlineDirectory)
+            val offlineTrack = offlineRepository.importFiles(listOf(offlineSource)).added.single()
             val repository = DesktopLibraryRepository(libraryFile)
             val original = listOf(
                 DesktopPlaylist(
@@ -52,20 +63,78 @@ class DesktopBackupRepositoryTest {
             )
 
             val backupFile = directory.resolve("backup.musikku.zip")
-            val created = DesktopBackupRepository(libraryFile, manualFile).createBackup(backupFile)
+            val backupRepository = DesktopBackupRepository(libraryFile, manualFile, offlineDirectory)
+            val created = backupRepository.createBackup(backupFile)
             assertEquals(1, created.playlistCount)
             assertEquals(2, created.trackCount)
             assertEquals(1, created.manualCorrectionCount)
+            assertEquals(1, created.offlineTrackCount)
+            assertEquals(originalAudio.size.toLong(), created.offlineBytes)
 
             repository.save(emptyList())
             Files.writeString(manualFile, """{"schemaVersion":1,"matches":[]}""")
+            assertTrue(offlineRepository.remove(offlineTrack.id))
+            assertTrue(offlineRepository.load().isEmpty())
 
-            val restored = DesktopBackupRepository(libraryFile, manualFile).restoreBackup(backupFile)
+            val restored = backupRepository.restoreBackup(backupFile)
             assertEquals(1, restored.playlistCount)
             assertEquals(2, restored.trackCount)
             assertEquals(1, restored.manualCorrectionCount)
+            assertEquals(1, restored.offlineTrackCount)
+            assertEquals(originalAudio.size.toLong(), restored.offlineBytes)
             assertEquals(original, repository.load())
             assertTrue(Files.readString(manualFile).contains("spotify:track-1"))
+            val restoredOffline = offlineRepository.load().single()
+            assertTrue(Files.readAllBytes(offlineRepository.fileFor(restoredOffline)).contentEquals(originalAudio))
+            assertTrue(Files.exists(offlineSource))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoresLegacyV1AndPreservesExistingOfflineFolder() {
+        val directory = Files.createTempDirectory("musikku-backup-v1")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val manualFile = directory.resolve("data/spotify-manual-matches.json")
+            val offlineDirectory = directory.resolve("data/OfflineMusic")
+            val existing = listOf(DesktopPlaylist("current", "Current", 1L, emptyList()))
+            DesktopLibraryRepository(libraryFile).save(existing)
+
+            val source = directory.resolve("kept-offline.mp3")
+            val sourceBytes = byteArrayOf(9, 8, 7, 6)
+            Files.write(source, sourceBytes)
+            val offlineRepository = OfflineLibraryRepository(offlineDirectory)
+            val offlineTrack = offlineRepository.importFiles(listOf(source)).added.single()
+
+            val libraryBytes = """{"schemaVersion":1,"playlists":[]}""".toByteArray()
+            val manualBytes = """{"schemaVersion":1,"matches":[]}""".toByteArray()
+            val libraryHash = sha256ForTest(libraryBytes)
+            val manualHash = sha256ForTest(manualBytes)
+            val manifest = """{"backupVersion":1,"createdAtEpochMillis":123,"checksums":{"library.json":"$libraryHash","spotify-manual-matches.json":"$manualHash"}}"""
+
+            val backup = directory.resolve("legacy-v1.zip")
+            ZipOutputStream(Files.newOutputStream(backup)).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(manifest.toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("library.json"))
+                zip.write(libraryBytes)
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("spotify-manual-matches.json"))
+                zip.write(manualBytes)
+                zip.closeEntry()
+            }
+
+            val summary = DesktopBackupRepository(libraryFile, manualFile, offlineDirectory).restoreBackup(backup)
+
+            assertTrue(DesktopLibraryRepository(libraryFile).load().isEmpty())
+            assertEquals(1, summary.offlineTrackCount)
+            assertEquals(sourceBytes.size.toLong(), summary.offlineBytes)
+            val restored = offlineRepository.load().single()
+            assertEquals(offlineTrack.id, restored.id)
+            assertTrue(Files.readAllBytes(offlineRepository.fileFor(restored)).contentEquals(sourceBytes))
         } finally {
             directory.toFile().deleteRecursively()
         }
