@@ -11,7 +11,7 @@ This is a tracking document, not a claim that every Android feature already work
 | Audio formats | MP3, AAC, FLAC, Opus, and MPV-supported formats | Supplied by the pinned MPV/FFmpeg runtime; sample-file matrix pending |
 | YouTube Music search and playback | Guest catalogue search, direct audio URL resolution, MPV streaming | Implemented in code; Windows live-stream validation pending |
 | Spotify Import | Playlist import and persistent matching | Planned |
-| Local playlists and personal collection | Create, list, delete playlists; save/remove YouTube Music tracks; persistent JSON storage under the current Windows user's app-data folder | Implemented in code; Windows user-data persistence validation pending |
+| Local playlists and personal collection | Create, list, delete playlists; save/remove YouTube Music tracks and local file references; persistent JSON storage under the current Windows user's app-data folder | Implemented in code; Windows user-data persistence and local-file playback validation pending |
 | Queue, playback history, shuffle, repeat | Add to queue from search, queue dialog, next/previous, automatic next on track end | Implemented in code; real Windows playback transition validation pending |
 | Sleep timer | Stop playback after a selected interval | Planned |
 | Lyrics and translation | JVM-compatible provider logic | Planned |

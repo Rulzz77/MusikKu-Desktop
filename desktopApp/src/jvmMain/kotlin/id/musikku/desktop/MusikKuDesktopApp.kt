@@ -157,6 +157,7 @@ fun MusikKuDesktopApp() {
     var libraryError by remember {
         mutableStateOf(initialLibrary.exceptionOrNull()?.let { "Library lokal tidak dapat dibaca: ${it.message ?: "file tidak valid"}" })
     }
+    var libraryNotice by remember { mutableStateOf<String?>(null) }
     var trackToAddToPlaylist by remember { mutableStateOf<MusicSearchEntry.Track?>(null) }
     var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
 
@@ -190,6 +191,41 @@ fun MusikKuDesktopApp() {
             if (current.id == playlistId) current.copy(tracks = current.tracks + savedTrack) else current
         }
         return persistLibrary(updated)
+    }
+
+    fun addLocalFilesToPlaylist(playlistId: String) {
+        val playlist = playlists.firstOrNull { it.id == playlistId } ?: run {
+            libraryNotice = "Playlist sudah tidak tersedia."
+            return
+        }
+        val selectedFiles = chooseAudioFiles()
+        if (selectedFiles.isEmpty()) return
+
+        val knownIds = playlist.tracks.mapTo(mutableSetOf()) { it.stableId }
+        val newTracks = selectedFiles.mapNotNull { file ->
+            if (!file.isFile || !file.canRead()) return@mapNotNull null
+            val normalizedPath = runCatching { file.canonicalFile.absolutePath }
+                .getOrElse { file.toPath().toAbsolutePath().normalize().toString() }
+            val saved = DesktopSavedTrack(
+                localPath = normalizedPath,
+                title = file.nameWithoutExtension.ifBlank { file.name },
+                artist = "File lokal",
+                durationText = null,
+                addedAtEpochMillis = System.currentTimeMillis(),
+            )
+            saved.takeIf { knownIds.add(it.stableId) }
+        }
+
+        if (newTracks.isEmpty()) {
+            libraryNotice = "File yang dipilih sudah ada atau tidak dapat dibaca."
+            return
+        }
+
+        val updated = playlists.map { current ->
+            if (current.id == playlistId) current.copy(tracks = current.tracks + newTracks) else current
+        }
+        val error = persistLibrary(updated)
+        libraryNotice = error ?: "${newTracks.size} file lokal ditambahkan. File tetap berada di folder aslinya."
     }
 
     fun createPlaylist(name: String, firstTrack: MusicSearchEntry.Track?): String? {
@@ -279,6 +315,12 @@ fun MusikKuDesktopApp() {
     }
 
     val playTrack: (MusicSearchEntry.Track) -> Unit = { track ->
+        val selectedTrack = queueController.play(track.toPlaybackQueueItem())
+        refreshQueue()
+        playQueueItem(selectedTrack)
+    }
+
+    val playSavedTrack: (DesktopSavedTrack) -> Unit = { track ->
         val selectedTrack = queueController.play(track.toPlaybackQueueItem())
         refreshQueue()
         playQueueItem(selectedTrack)
@@ -400,22 +442,24 @@ fun MusikKuDesktopApp() {
                             Destination.Library -> LibraryPage(
                                 playlists = playlists,
                                 libraryError = libraryError,
+                                libraryNotice = libraryNotice,
                                 onSearch = { selected = Destination.Search.name },
                                 onCreatePlaylist = { showCreatePlaylist = true },
+                                onAddLocalFiles = ::addLocalFilesToPlaylist,
                                 onDeletePlaylist = { playlistId ->
                                     persistLibrary(playlists.filterNot { it.id == playlistId })
                                 },
                                 onRemoveTrack = { playlistId, videoId ->
                                     val updated = playlists.map { playlist ->
                                         if (playlist.id == playlistId) {
-                                            playlist.copy(tracks = playlist.tracks.filterNot { it.videoId == videoId })
+                                            playlist.copy(tracks = playlist.tracks.filterNot { it.stableId == videoId })
                                         } else {
                                             playlist
                                         }
                                     }
                                     persistLibrary(updated)
                                 },
-                                onPlayTrack = playTrack,
+                                onPlayTrack = playSavedTrack,
                             )
                             Destination.Settings -> SettingsPage()
                         }
@@ -1176,11 +1220,13 @@ private fun openExternalUrl(url: String): String? = runCatching {
 private fun LibraryPage(
     playlists: List<DesktopPlaylist>,
     libraryError: String?,
+    libraryNotice: String?,
     onSearch: () -> Unit,
     onCreatePlaylist: () -> Unit,
+    onAddLocalFiles: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
     onRemoveTrack: (String, String) -> Unit,
-    onPlayTrack: (MusicSearchEntry.Track) -> Unit,
+    onPlayTrack: (DesktopSavedTrack) -> Unit,
 ) {
     var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
@@ -1221,6 +1267,18 @@ private fun LibraryPage(
             }
         }
 
+        if (libraryNotice != null) {
+            Surface(color = Color(0xFF24332F), shape = RoundedCornerShape(13.dp)) {
+                Text(
+                    libraryNotice,
+                    color = Color(0xFF9FE0C8),
+                    fontSize = 10.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                )
+            }
+        }
+
         if (selectedPlaylist != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 IconButton(onClick = { selectedPlaylistId = null }) {
@@ -1238,6 +1296,12 @@ private fun LibraryPage(
                 }
             }
 
+            TextButton(onClick = { onAddLocalFiles(selectedPlaylist.id) }) {
+                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = AccentPink)
+                Spacer(Modifier.width(6.dp))
+                Text("Tambah file lokal", color = AccentPink, fontSize = 11.sp)
+            }
+
             if (selectedPlaylist.tracks.isEmpty()) {
                 Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
                     Column(
@@ -1247,8 +1311,11 @@ private fun LibraryPage(
                     ) {
                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(26.dp))
                         Text("Playlist ini masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Tambahkan lagu dari Search menggunakan tombol playlist.", color = MutedText, fontSize = 10.sp)
-                        TextButton(onClick = onSearch) { Text("Cari lagu", color = AccentPink) }
+                        Text("Tambahkan file audio dari komputer atau cari lagu YouTube Music.", color = MutedText, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { onAddLocalFiles(selectedPlaylist.id) }) { Text("Pilih file", color = AccentPink) }
+                            TextButton(onClick = onSearch) { Text("Cari musik", color = AccentLilac) }
+                        }
                     }
                 }
             } else {
@@ -1275,23 +1342,15 @@ private fun LibraryPage(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(onClick = {
-                                onPlayTrack(
-                                    MusicSearchEntry.Track(
-                                        videoId = track.videoId,
-                                        title = track.title,
-                                        artist = track.artist,
-                                        thumbnailUrl = null,
-                                        durationText = track.durationText,
-                                    ),
-                                )
-                            }) {
+                            IconButton(onClick = { onPlayTrack(track) }) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = "Putar lagu", tint = AccentPink)
                             }
-                            IconButton(onClick = onOpenTrackInBrowser(track.videoId)) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
+                            track.videoId?.let { videoId ->
+                                IconButton(onClick = onOpenTrackInBrowser(videoId)) {
+                                    Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
+                                }
                             }
-                            IconButton(onClick = { onRemoveTrack(selectedPlaylist.id, track.videoId) }) {
+                            IconButton(onClick = { onRemoveTrack(selectedPlaylist.id, track.stableId) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Hapus lagu dari playlist", tint = MutedText)
                             }
                         }
@@ -1309,7 +1368,7 @@ private fun LibraryPage(
                         Icon(Icons.Default.Album, contentDescription = null, tint = AccentPink, modifier = Modifier.size(28.dp))
                     }
                     Text("Belum ada playlist", color = PrimaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Buat playlist lokal, lalu simpan lagu dari hasil pencarian YouTube Music. Koleksi ini tetap tersimpan tanpa login.", color = MutedText, fontSize = 11.sp, lineHeight = 18.sp)
+                    Text("Buat playlist lokal untuk file audio komputer atau lagu YouTube Music. Koleksi ini tetap tersimpan tanpa login.", color = MutedText, fontSize = 11.sp, lineHeight = 18.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onCreatePlaylist, colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk)) {
                             Text("Buat playlist", fontSize = 11.sp)
@@ -1809,19 +1868,26 @@ private fun PlayerDock(
 }
 
 private fun chooseAudioFile(): File? {
-    val chooser = JFileChooser().apply {
-        dialogTitle = "Pilih file audio"
-        isAcceptAllFileFilterUsed = true
-        fileFilter = FileNameExtensionFilter(
-            "File audio",
-            "mp3", "flac", "wav", "aac", "m4a", "ogg", "opus",
-            "wma", "aiff", "aif", "ape", "alac", "ac3", "mka",
-        )
-    }
+    val chooser = audioFileChooser("Pilih file audio")
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+}
 
-    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-        chooser.selectedFile
-    } else {
-        null
+private fun chooseAudioFiles(): List<File> {
+    val chooser = audioFileChooser("Tambahkan file audio ke playlist").apply {
+        isMultiSelectionEnabled = true
     }
+    if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return emptyList()
+    return (chooser.selectedFiles.takeIf { it.isNotEmpty() } ?: arrayOf(chooser.selectedFile))
+        .filter { it.isFile && it.canRead() }
+        .toList()
+}
+
+private fun audioFileChooser(title: String): JFileChooser = JFileChooser().apply {
+    dialogTitle = title
+    isAcceptAllFileFilterUsed = true
+    fileFilter = FileNameExtensionFilter(
+        "File audio",
+        "mp3", "flac", "wav", "aac", "m4a", "ogg", "opus",
+        "wma", "aiff", "aif", "ape", "alac", "ac3", "mka",
+    )
 }

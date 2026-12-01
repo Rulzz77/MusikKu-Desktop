@@ -46,6 +46,13 @@ class DesktopLibraryRepositoryTest {
                             durationText = null,
                             addedAtEpochMillis = 1_700_000_000_456,
                         ),
+                        DesktopSavedTrack(
+                            localPath = "C:\\Music\\Lagu Lokal.flac",
+                            title = "Lagu Lokal",
+                            artist = "File lokal",
+                            durationText = null,
+                            addedAtEpochMillis = 1_700_000_000_789,
+                        ),
                     ),
                 ),
             )
@@ -57,6 +64,47 @@ class DesktopLibraryRepositoryTest {
             assertFalse(Files.exists(directory.resolve("library.json.tmp")))
         } finally {
             directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readsLegacyYoutubeOnlyEntriesWithoutLocalPathField() {
+        val directory = Files.createTempDirectory("musikku-library-legacy")
+        try {
+            val file = directory.resolve("library.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"playlists":[{"id":"legacy","name":"Lama","createdAtEpochMillis":1,"tracks":[{"videoId":"old-video","title":"Lagu Lama","artist":"Artis Lama","durationText":"2:30","addedAtEpochMillis":2}]}]}""",
+            )
+
+            val loaded = DesktopLibraryRepository(file).load()
+            assertEquals("old-video", loaded.single().tracks.single().videoId)
+            assertEquals(null, loaded.single().tracks.single().localPath)
+            assertEquals("youtube:old-video", loaded.single().tracks.single().stableId)
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsTracksThatDoNotHaveExactlyOneSource() {
+        assertFailsWith<IllegalArgumentException> {
+            DesktopSavedTrack(
+                title = "Tanpa sumber",
+                artist = "Test",
+                durationText = null,
+                addedAtEpochMillis = 1L,
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DesktopSavedTrack(
+                videoId = "youtube-id",
+                localPath = "C:\\Music\\file.mp3",
+                title = "Dua sumber",
+                artist = "Test",
+                durationText = null,
+                addedAtEpochMillis = 1L,
+            )
         }
     }
 
@@ -93,7 +141,7 @@ class DesktopLibraryRepositoryTest {
     }
 
     @Test
-    fun rejectsDuplicatePlaylistIdsAndNames() {
+    fun rejectsDuplicatePlaylistIdsNamesAndTrackIds() {
         val directory = Files.createTempDirectory("musikku-library-duplicates")
         try {
             val repository = DesktopLibraryRepository(directory.resolve("library.json"))
@@ -110,6 +158,21 @@ class DesktopLibraryRepositoryTest {
                     listOf(
                         DesktopPlaylist("one", "Favorit", 1L, emptyList()),
                         DesktopPlaylist("two", "favorit", 2L, emptyList()),
+                    ),
+                )
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repository.save(
+                    listOf(
+                        DesktopPlaylist(
+                            "one",
+                            "Favorit",
+                            1L,
+                            listOf(
+                                DesktopSavedTrack(videoId = "same-video", title = "A", artist = "X", durationText = null, addedAtEpochMillis = 1L),
+                                DesktopSavedTrack(videoId = "same-video", title = "B", artist = "Y", durationText = null, addedAtEpochMillis = 2L),
+                            ),
+                        ),
                     ),
                 )
             }

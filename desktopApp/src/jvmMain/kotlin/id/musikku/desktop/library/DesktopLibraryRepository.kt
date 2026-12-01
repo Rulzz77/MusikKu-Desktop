@@ -22,12 +22,22 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 data class DesktopSavedTrack(
-    val videoId: String,
+    val videoId: String? = null,
+    val localPath: String? = null,
     val title: String,
     val artist: String,
     val durationText: String?,
     val addedAtEpochMillis: Long,
-)
+) {
+    init {
+        require((!videoId.isNullOrBlank()) xor (!localPath.isNullOrBlank())) {
+            "Lagu harus berasal dari tepat satu sumber: YouTube Music atau file lokal."
+        }
+    }
+
+    val stableId: String
+        get() = videoId?.let { "youtube:$it" } ?: "file:${localPath.orEmpty().lowercase()}"
+}
 
 data class DesktopPlaylist(
     val id: String,
@@ -69,7 +79,8 @@ class DesktopLibraryRepository(
                 tracks = tracks.map { trackElement ->
                     val track = trackElement.jsonObject
                     DesktopSavedTrack(
-                        videoId = track.requiredString("videoId"),
+                        videoId = track.optionalString("videoId"),
+                        localPath = track.optionalString("localPath"),
                         title = track.requiredString("title"),
                         artist = track.requiredString("artist"),
                         durationText = track.optionalString("durationText"),
@@ -90,6 +101,11 @@ class DesktopLibraryRepository(
         require(playlists.map { it.name.trim().lowercase() }.distinct().size == playlists.size) {
             "Nama playlist tidak boleh duplikat."
         }
+        require(playlists.all { playlist ->
+            playlist.tracks.map { it.stableId }.distinct().size == playlist.tracks.size
+        }) {
+            "Lagu duplikat tidak boleh disimpan dalam playlist yang sama."
+        }
 
         val root = buildJsonObject {
             put("schemaVersion", JsonPrimitive(CURRENT_SCHEMA_VERSION))
@@ -108,7 +124,8 @@ class DesktopLibraryRepository(
                                         playlist.tracks.forEach { track ->
                                             add(
                                                 buildJsonObject {
-                                                    put("videoId", JsonPrimitive(track.videoId))
+                                                    put("videoId", track.videoId?.let(::JsonPrimitive) ?: JsonNull)
+                                                    put("localPath", track.localPath?.let(::JsonPrimitive) ?: JsonNull)
                                                     put("title", JsonPrimitive(track.title))
                                                     put("artist", JsonPrimitive(track.artist))
                                                     put("durationText", track.durationText?.let(::JsonPrimitive) ?: JsonNull)
