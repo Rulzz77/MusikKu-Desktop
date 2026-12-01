@@ -2,7 +2,6 @@ package id.musikku.desktop.search
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -22,7 +21,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.io.IOException
 import java.util.Locale
 
 /**
@@ -93,7 +91,7 @@ internal object YouTubeMusicSearchRepository {
         ensureClientInfo()
 
         val body = requestBody(query = cleanQuery, filter = filter, continuation = null)
-        val response = execute(body, filter, continuation = null)
+        val response = execute(body, continuation = null)
         return MusicSearchParser.parse(response, filter)
     }
 
@@ -102,7 +100,6 @@ internal object YouTubeMusicSearchRepository {
         ensureClientInfo()
         val response = execute(
             body = requestBody(query = null, filter = filter, continuation = token),
-            filter = filter,
             continuation = token,
         )
         return MusicSearchParser.parse(response, filter)
@@ -129,7 +126,6 @@ internal object YouTubeMusicSearchRepository {
 
     private suspend fun execute(
         body: JsonObject,
-        filter: MusicSearchFilter,
         continuation: String?,
     ): JsonObject {
         val version = clientVersion ?: FALLBACK_CLIENT_VERSION
