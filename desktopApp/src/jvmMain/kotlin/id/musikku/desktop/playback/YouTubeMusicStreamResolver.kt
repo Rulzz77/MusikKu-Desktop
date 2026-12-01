@@ -110,7 +110,6 @@ internal object YouTubeMusicStreamResolver {
         }
         val cacheUntil = serverExpiry
             ?.minus(URL_EXPIRY_SAFETY_MS)
-            ?.coerceAtLeast(now + MINIMUM_URL_LIFETIME_MS)
             ?: (now + FALLBACK_CACHE_TTL_MS)
 
         ResolvedYouTubeAudio(
