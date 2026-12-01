@@ -212,6 +212,16 @@ fun MusikKuDesktopApp() {
         }
     }
 
+    fun refreshOfflineLibrary() {
+        runCatching {
+            offlineTracks = offlineRepository.load()
+            offlineStorageBytes = offlineRepository.summary().totalBytes
+            offlineNotice = null
+        }.onFailure { failure ->
+            offlineNotice = "Koleksi offline gagal dimuat: " + (failure.message ?: "kesalahan file")
+        }
+    }
+
     fun createLibraryBackup() {
         val selectedFile = chooseBackupSaveFile() ?: return
         val target = if (selectedFile.name.endsWith(".zip", ignoreCase = true)) {
@@ -305,16 +315,6 @@ fun MusikKuDesktopApp() {
         }
         val error = persistLibrary(updated)
         libraryNotice = error ?: "${newTracks.size} file lokal ditambahkan. File tetap berada di folder aslinya."
-    }
-
-    fun refreshOfflineLibrary() {
-        runCatching {
-            offlineTracks = offlineRepository.load()
-            offlineStorageBytes = offlineRepository.summary().totalBytes
-            offlineNotice = null
-        }.onFailure { failure ->
-            offlineNotice = "Koleksi offline gagal dimuat: " + (failure.message ?: "kesalahan file")
-        }
     }
 
     fun importOfflineAudio() {
