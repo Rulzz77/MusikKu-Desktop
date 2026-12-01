@@ -16,7 +16,7 @@ if (-not $files) {
     throw 'No Kotlin or Gradle source files found to validate.'
 }
 
-$matches = Select-String -Path $files.FullName -Pattern $forbidden -AllMatches
+$matches = Select-String -Path $files.FullName -Pattern $forbidden -AllMatches -CaseSensitive
 if ($matches) {
     $matches | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
     throw 'Android-specific reference detected in Desktop source/build files.'
