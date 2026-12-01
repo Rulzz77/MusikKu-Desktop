@@ -96,6 +96,40 @@ class DesktopBackupRepositoryTest {
     }
 
     @Test
+    fun rejectsChecksumMismatchWithoutChangingCurrentLibrary() {
+        val directory = Files.createTempDirectory("musikku-backup-checksum")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val repository = DesktopLibraryRepository(libraryFile)
+            val original = listOf(DesktopPlaylist("current", "Current", 1L, emptyList()))
+            repository.save(original)
+
+            val invalid = directory.resolve("checksum-mismatch.zip")
+            ZipOutputStream(Files.newOutputStream(invalid)).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(
+                    """{"backupVersion":1,"createdAtEpochMillis":1,"checksums":{"library.json":"bad","spotify-manual-matches.json":"bad"}}"""
+                        .toByteArray(),
+                )
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("library.json"))
+                zip.write("""{"schemaVersion":1,"playlists":[]}""".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("spotify-manual-matches.json"))
+                zip.write("""{"schemaVersion":1,"matches":[]}""".toByteArray())
+                zip.closeEntry()
+            }
+
+            assertFailsWith<IllegalArgumentException> {
+                DesktopBackupRepository(libraryFile).restoreBackup(invalid)
+            }
+            assertEquals(original, repository.load())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedBackupBeforeReplacingExistingData() {
         val directory = Files.createTempDirectory("musikku-backup-invalid")
         try {

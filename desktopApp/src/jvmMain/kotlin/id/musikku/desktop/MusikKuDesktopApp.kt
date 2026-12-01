@@ -1862,7 +1862,6 @@ private fun SettingsPage(
             title = "Data & penyimpanan",
             rows = listOf(
                 "Lokasi musik" to "Folder lokal dan koleksi offline",
-                "Backup & restore" to "Cadangkan playlist dan preferensi",
                 "Download" to "Antrian dan pengelolaan file",
             ),
         )
