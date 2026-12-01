@@ -94,6 +94,8 @@ import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
+import id.musikku.desktop.spotify.SpotifyImportPage
+import id.musikku.desktop.spotify.SpotifyPlaylistImporter
 import java.util.UUID
 import java.awt.Desktop
 import java.net.URI
@@ -127,6 +129,7 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
     Home("Home", Icons.Default.Home, "OVERVIEW"),
     Explore("Explore", Icons.Default.Explore, "DISCOVER"),
     Search("Search", Icons.Default.Search, "FIND YOUR SOUND"),
+    Spotify("Spotify Import", Icons.Default.PlaylistAdd, "PUBLIC PLAYLIST"),
     Library("Library", Icons.Default.Album, "YOUR COLLECTION"),
     Settings("Settings", Icons.Default.Settings, "PREFERENCES"),
 }
@@ -137,6 +140,7 @@ fun MusikKuDesktopApp() {
         onDispose {
             YouTubeMusicSearchRepository.close()
             YouTubeMusicStreamResolver.close()
+            SpotifyPlaylistImporter.close()
         }
     }
 
@@ -251,6 +255,33 @@ fun MusikKuDesktopApp() {
             } ?: emptyList(),
         )
         return persistLibrary(playlists + newPlaylist)
+    }
+
+    fun saveImportedPlaylist(name: String, tracks: List<MusicSearchEntry.Track>): String? {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return "Masukkan nama playlist."
+        if (tracks.isEmpty()) return "Tidak ada lagu cocok yang dapat disimpan."
+        if (playlists.any { it.name.equals(cleanName, ignoreCase = true) }) {
+            return "Nama playlist tersebut sudah digunakan."
+        }
+        val uniqueTracks = tracks.filter { it.videoId.isNotBlank() }.distinctBy { it.videoId }
+        if (uniqueTracks.isEmpty()) return "Tidak ada lagu dengan ID YouTube Music yang valid."
+        val now = System.currentTimeMillis()
+        val importedPlaylist = DesktopPlaylist(
+            id = UUID.randomUUID().toString(),
+            name = cleanName,
+            createdAtEpochMillis = now,
+            tracks = uniqueTracks.map { track ->
+                DesktopSavedTrack(
+                    videoId = track.videoId,
+                    title = track.title,
+                    artist = track.artist,
+                    durationText = track.durationText,
+                    addedAtEpochMillis = now,
+                )
+            },
+        )
+        return persistLibrary(playlists + importedPlaylist)
     }
 
     fun refreshQueue() {
@@ -438,6 +469,11 @@ fun MusikKuDesktopApp() {
                                 onPlayTrack = playTrack,
                                 onEnqueueTrack = enqueueTrack,
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
+                            )
+                            Destination.Spotify -> SpotifyImportPage(
+                                onSavePlaylist = ::saveImportedPlaylist,
+                                onPlayTrack = playTrack,
+                                onEnqueueTrack = enqueueTrack,
                             )
                             Destination.Library -> LibraryPage(
                                 playlists = playlists,
