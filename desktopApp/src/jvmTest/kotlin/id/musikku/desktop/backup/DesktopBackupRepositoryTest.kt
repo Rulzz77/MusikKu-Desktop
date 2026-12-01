@@ -187,7 +187,8 @@ class DesktopBackupRepositoryTest {
 
             val libraryBytes = Files.readAllBytes(libraryFile)
             val manualBytes = """{"schemaVersion":1,"matches":[]}""".toByteArray()
-            val manifest = """{"backupVersion":1,"createdAtEpochMillis":1,"checksums":{"library.json":"\${sha256(libraryBytes)}","spotify-manual-matches.json":"\${sha256(manualBytes)}"}}"""
+            val manifest = """{"backupVersion":1,"createdAtEpochMillis":1,"checksums":{"library.json":"%s","spotify-manual-matches.json":"%s"}}"""
+                .format(sha256(libraryBytes), sha256(manualBytes))
             val backup = directory.resolve("legacy-v1.zip")
             ZipOutputStream(Files.newOutputStream(backup)).use { zip ->
                 zip.putNextEntry(ZipEntry("manifest.json"))
