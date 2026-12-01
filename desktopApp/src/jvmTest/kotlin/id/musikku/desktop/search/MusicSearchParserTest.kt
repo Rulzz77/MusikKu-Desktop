@@ -190,5 +190,5 @@ class MusicSearchParserTest {
     }
 
     private fun Json.encodeToStringForTest(value: String): String =
-        "\\\""+value.replace("\\\\","\\\\\\\\").replace("\\\"","\\\\\\\"")+"\\\""
+        "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
