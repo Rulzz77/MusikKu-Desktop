@@ -4,14 +4,24 @@ Aplikasi Windows Desktop mandiri untuk MusikKu. Repository ini sengaja dipisahka
 
 ## Status sekarang
 
-**Tahap 2 — Desktop app shell.** Aplikasi memiliki jendela Desktop, sidebar navigasi, top bar dengan kolom pencarian, halaman Home, Explore, Search, Library, Settings, dan player dock. Tombol navigasi serta perpindahan halaman sudah berfungsi.
+**Tahap 3 — fondasi audio Windows.** Aplikasi memiliki jendela Desktop, navigasi Home/Explore/Search/Library/Settings, pemilih file audio lokal, dan player dock yang terhubung ke backend MPV melalui MediaMP.
 
-Mesin playback, sumber musik, hasil pencarian, penyimpanan playlist, download, Spotify Import, lirik, Canvas, dan Listen Together belum diaktifkan. UI tidak menampilkan data lagu contoh seolah-olah itu data asli.
+Player lokal menyediakan:
+- Membuka file audio dari komputer.
+- Play / pause.
+- Seek melalui progress bar.
+- Kontrol volume software bila backend menyediakan `AudioLevelController`.
+- Status loading, error, durasi, dan posisi lagu.
+
+Backend MPV Desktop mendukung banyak format audio termasuk MP3, AAC, FLAC, Opus, AC-3/E-AC-3 dan format lain yang tercantum di dokumentasi upstream. Hasil pemutaran masih perlu validasi suara pada perangkat Windows fisik.
+
+Pencarian YouTube Music, streaming dari sumber online MusikKu, Spotify Import, playlist persisten, queue, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
 
 ## Teknologi
 
 - Kotlin Multiplatform dengan target JVM untuk Windows Desktop
-- Compose Multiplatform Desktop
+- Compose Multiplatform 1.12.0
+- MediaMP 0.5.3 dengan backend MPV
 - JDK 21 direkomendasikan
 - Gradle 8.11.1
 
@@ -25,15 +35,21 @@ Mesin playback, sumber musik, hasil pencarian, penyimpanan playlist, download, S
    gradle :desktopApp:run
    ```
 
+Gunakan tombol folder di player dock atau tombol **Buka file lokal** di Home untuk memilih audio.
+
 ## Installer Windows
 
-Target distribusi sudah dikonfigurasi sebagai MSI dan EXE. Setelah tahap aplikasi siap, paket dapat dibuat di Windows dengan:
+Target distribusi dikonfigurasi sebagai MSI dan EXE. Dari Windows:
 
 ```powershell
 gradle :desktopApp:packageDistributionForCurrentOS
 ```
 
-Hasil packaging berada di `desktopApp/build/compose/binaries/`. Installer belum dianggap siap rilis sampai diuji pada Windows.
+Hasil packaging berada di `desktopApp/build/compose/binaries/`. CI membuat paket Windows untuk memastikan runtime native dapat dipaketkan; installer belum menjadi rilis publik.
+
+## Lisensi runtime audio
+
+Backend MPV Desktop menggunakan runtime native yang dilisensikan di bawah LGPL-2.1-or-later (dengan wrapper JNI MediaMP berlisensi Apache-2.0). Karena runtime tersebut ikut didistribusikan bersama aplikasi, perhatikan kewajiban lisensi dan pemberitahuan pihak ketiga sebelum memublikasikan installer. Rincian dan tautan lisensi ada di [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Aturan pemisahan dari Android
 
