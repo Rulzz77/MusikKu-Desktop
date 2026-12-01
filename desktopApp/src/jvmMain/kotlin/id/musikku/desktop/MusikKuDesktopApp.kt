@@ -1831,6 +1831,147 @@ private fun PlaybackQueueRow(
 }
 
 @Composable
+private fun OfflineLibraryPage(
+    tracks: List<OfflineTrack>,
+    storageBytes: Long,
+    notice: String?,
+    onImportFiles: () -> Unit,
+    onPlayTrack: (OfflineTrack) -> Unit,
+    onRemoveTrack: (OfflineTrack) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Koleksi Offline", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Salin file audio dari komputer ke folder MusikKu agar tetap tersedia meski folder sumber dipindahkan.",
+                color = MutedText,
+                fontSize = 11.sp,
+                lineHeight = 17.sp,
+            )
+        }
+
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(17.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(17.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(tracks.size.toString(), color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("File audio", color = MutedText, fontSize = 9.sp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(formatStorageSize(storageBytes), color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Penyimpanan dipakai", color = MutedText, fontSize = 9.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onImportFiles) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Impor audio", fontSize = 10.sp)
+                }
+            }
+        }
+
+        notice?.let {
+            Surface(color = ElevatedSurface, shape = RoundedCornerShape(12.dp)) {
+                Text(
+                    it,
+                    color = PrimaryText,
+                    fontSize = 10.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                )
+            }
+        }
+
+        if (tracks.isEmpty()) {
+            Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(28.dp))
+                    Text("Belum ada file offline", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Impor MP3, FLAC, WAV, AAC, dan format audio lain dari komputer.",
+                        color = MutedText,
+                        fontSize = 10.sp,
+                        lineHeight = 16.sp,
+                    )
+                    TextButton(onClick = onImportFiles) { Text("Pilih file audio", fontSize = 10.sp) }
+                }
+            }
+        } else {
+            tracks.forEach { track ->
+                Surface(color = RaisedSurface, shape = RoundedCornerShape(13.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        Surface(color = ElevatedSurface, shape = RoundedCornerShape(10.dp)) {
+                            Icon(
+                                Icons.Default.MusicNote,
+                                contentDescription = null,
+                                tint = AccentLilac,
+                                modifier = Modifier.padding(9.dp).size(18.dp),
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                track.title,
+                                color = PrimaryText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                formatStorageSize(track.sizeBytes) + " · " + track.relativePath,
+                                color = MutedText,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { onPlayTrack(track) }) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Putar " + track.title, tint = AccentPink)
+                        }
+                        IconButton(onClick = { onRemoveTrack(track) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Hapus " + track.title, tint = MutedText)
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            "File yang diimpor disalin ke folder OfflineMusic milik MusikKu. Menghapus item di sini hanya menghapus salinan yang dikelola aplikasi, bukan file sumber di komputer.",
+            color = MutedText,
+            fontSize = 9.sp,
+            lineHeight = 15.sp,
+        )
+    }
+}
+
+private fun formatStorageSize(bytes: Long): String {
+    if (bytes < 1_024L) return bytes.toString() + " B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1_024.0 && unit < units.lastIndex) {
+        value /= 1_024.0
+        unit++
+    }
+    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
+}
+
+@Composable
 private fun SettingsPage(
     backupNotice: String?,
     onCreateBackup: () -> Unit,
@@ -1872,7 +2013,7 @@ private fun SettingsPage(
             ) {
                 Text("Backup & Restore", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
-                    "Cadangkan playlist YouTube Music, referensi file lokal, dan koreksi manual Spotify. Restore akan mengganti data Library saat ini.",
+                    "Cadangkan playlist, referensi file lokal, dan koreksi manual Spotify. File audio di folder OfflineMusic tidak ikut disalin. Restore akan mengganti data Library saat ini.",
                     color = MutedText,
                     fontSize = 10.sp,
                     lineHeight = 16.sp,
