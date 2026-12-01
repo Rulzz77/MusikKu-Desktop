@@ -57,12 +57,12 @@ internal fun SleepTimerDialog(
                         FilterChip(
                             selected = selectedMinutes == minutes && !afterTrack,
                             onClick = { selectedMinutes = minutes },
-                            label = { Text("\${minutes} m", fontSize = 10.sp) },
+                            label = { Text("${minutes} m", fontSize = 10.sp) },
                         )
                     }
                 }
                 Text(
-                    "Durasi khusus: \${selectedMinutes / 60} jam \${selectedMinutes % 60} menit",
+                    "Durasi khusus: ${selectedMinutes / 60} jam ${selectedMinutes % 60} menit",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )

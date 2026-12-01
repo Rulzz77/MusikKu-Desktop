@@ -450,7 +450,7 @@ fun MusikKuDesktopApp() {
 
             val multiplier = SleepTimerController.calculateFadeVolume(remaining)
             sleepFadeMultiplier = multiplier
-            audioEngine.setVolume((userVolume * multiplier).coerceIn(0f, 1f))
+            audioEngine.setVolume((userVolume * multiplier))
             sleepTimerLabel = formatSleepTimerLabel(remaining)
             delay(if (remaining <= SleepTimerController.FADE_OUT_DURATION_MS) 250L else 1_000L)
         }
@@ -578,7 +578,7 @@ fun MusikKuDesktopApp() {
                         volume = userVolume,
                         onVolumeChanged = { requested ->
                             userVolume = requested
-                            audioEngine.setVolume((requested * sleepFadeMultiplier).coerceIn(0f, 1f))
+                            audioEngine.setVolume((requested * sleepFadeMultiplier))
                         },
                         onOpenFile = openLocalFile,
                     )
@@ -1856,7 +1856,7 @@ private fun PlayerDock(
 
     val duration = mediaProperties?.durationMillis
     val progress = if (duration != null && duration > 0L) {
-        (currentPosition.toDouble() / duration.toDouble()).toFloat().coerceIn(0f, 1f)
+        (currentPosition.toDouble() / duration.toDouble()).toFloat()
     } else {
         0f
     }
