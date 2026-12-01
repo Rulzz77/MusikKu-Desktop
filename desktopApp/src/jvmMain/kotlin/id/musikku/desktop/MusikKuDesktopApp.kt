@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -57,7 +58,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,27 +119,85 @@ import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
-private val WindowInk = Color(0xFF090A0F)
-private val SidebarColor = Color(0xFF10121A)
-private val MainSurface = Color(0xFF12151E)
-private val RaisedSurface = Color(0xFF1A1E29)
-private val ElevatedSurface = Color(0xFF222735)
-private val PrimaryText = Color(0xFFF6F2F7)
-private val MutedText = Color(0xFFA5A6B3)
-private val AccentPink = Color(0xFFF0B8D2)
-private val AccentLilac = Color(0xFFCDBBEE)
-
-private val MusikKuColors = darkColorScheme(
-    primary = AccentPink,
-    onPrimary = WindowInk,
-    secondary = AccentLilac,
-    background = WindowInk,
-    onBackground = PrimaryText,
-    surface = MainSurface,
-    onSurface = PrimaryText,
-    surfaceVariant = ElevatedSurface,
-    onSurfaceVariant = MutedText,
+private data class MusikKuPalette(
+    val windowInk: Color,
+    val sidebarColor: Color,
+    val mainSurface: Color,
+    val raisedSurface: Color,
+    val elevatedSurface: Color,
+    val primaryText: Color,
+    val mutedText: Color,
+    val accentPink: Color,
+    val accentLilac: Color,
+    val colorScheme: ColorScheme,
 )
+
+private val DarkPalette = MusikKuPalette(
+    windowInk = Color(0xFF090A0F),
+    sidebarColor = Color(0xFF10121A),
+    mainSurface = Color(0xFF12151E),
+    raisedSurface = Color(0xFF1A1E29),
+    elevatedSurface = Color(0xFF222735),
+    primaryText = Color(0xFFF6F2F7),
+    mutedText = Color(0xFFA5A6B3),
+    accentPink = Color(0xFFF0B8D2),
+    accentLilac = Color(0xFFCDBBEE),
+    colorScheme = darkColorScheme(
+        primary = Color(0xFFF0B8D2),
+        onPrimary = Color(0xFF090A0F),
+        secondary = Color(0xFFCDBBEE),
+        background = Color(0xFF090A0F),
+        onBackground = Color(0xFFF6F2F7),
+        surface = Color(0xFF12151E),
+        onSurface = Color(0xFFF6F2F7),
+        surfaceVariant = Color(0xFF222735),
+        onSurfaceVariant = Color(0xFFA5A6B3),
+    ),
+)
+
+private val LightPalette = MusikKuPalette(
+    windowInk = Color(0xFFF4F0F6),
+    sidebarColor = Color(0xFFEAE3EE),
+    mainSurface = Color(0xFFFFFFFF),
+    raisedSurface = Color(0xFFF7F3F9),
+    elevatedSurface = Color(0xFFEDE7F1),
+    primaryText = Color(0xFF29232F),
+    mutedText = Color(0xFF716978),
+    accentPink = Color(0xFFB63875),
+    accentLilac = Color(0xFF7252A5),
+    colorScheme = lightColorScheme(
+        primary = Color(0xFFB63875),
+        onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF7252A5),
+        background = Color(0xFFF4F0F6),
+        onBackground = Color(0xFF29232F),
+        surface = Color(0xFFFFFFFF),
+        onSurface = Color(0xFF29232F),
+        surfaceVariant = Color(0xFFEDE7F1),
+        onSurfaceVariant = Color(0xFF716978),
+    ),
+)
+
+private val LocalMusikKuPalette = staticCompositionLocalOf { DarkPalette }
+
+private val WindowInk: Color
+    @Composable get() = LocalMusikKuPalette.current.windowInk
+private val SidebarColor: Color
+    @Composable get() = LocalMusikKuPalette.current.sidebarColor
+private val MainSurface: Color
+    @Composable get() = LocalMusikKuPalette.current.mainSurface
+private val RaisedSurface: Color
+    @Composable get() = LocalMusikKuPalette.current.raisedSurface
+private val ElevatedSurface: Color
+    @Composable get() = LocalMusikKuPalette.current.elevatedSurface
+private val PrimaryText: Color
+    @Composable get() = LocalMusikKuPalette.current.primaryText
+private val MutedText: Color
+    @Composable get() = LocalMusikKuPalette.current.mutedText
+private val AccentPink: Color
+    @Composable get() = LocalMusikKuPalette.current.accentPink
+private val AccentLilac: Color
+    @Composable get() = LocalMusikKuPalette.current.accentLilac
 
 private enum class Destination(val label: String, val icon: ImageVector, val eyebrow: String) {
     Home("Home", Icons.Default.Home, "OVERVIEW"),
@@ -616,9 +678,13 @@ fun MusikKuDesktopApp() {
     }
 
     val destination = Destination.valueOf(selected)
+    val activePalette = remember(appSettings.theme) {
+        if (appSettings.theme == DesktopSettings.LIGHT_THEME) LightPalette else DarkPalette
+    }
 
-    MaterialTheme(colorScheme = MusikKuColors) {
-        Row(
+    CompositionLocalProvider(LocalMusikKuPalette provides activePalette) {
+        MaterialTheme(colorScheme = activePalette.colorScheme) {
+            Row(
             modifier = Modifier
                 .fillMaxSize()
                 .background(WindowInk)
@@ -843,6 +909,7 @@ fun MusikKuDesktopApp() {
                 },
             )
         }
+    }
     }
 }
 
@@ -2094,11 +2161,35 @@ private fun SettingsPage(
         SettingsGroup(
             title = "Tampilan",
             rows = listOf(
-                "Tema" to "Mode gelap dengan aksen pink dan lilac; mode terang belum diaktifkan.",
                 "Bahasa antarmuka" to "Bahasa Indonesia; terjemahan global UI belum diaktifkan.",
                 "Animasi" to "Preferensi pengurangan gerakan belum diaktifkan.",
             ),
         )
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Tema aplikasi", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Tema diterapkan langsung ke seluruh tampilan MusikKu Desktop.", color = MutedText, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = preferences.theme == DesktopSettings.DARK_THEME,
+                        onClick = {
+                            onPreferencesChanged(preferences.copy(theme = DesktopSettings.DARK_THEME))
+                        },
+                        label = { Text("Dark", fontSize = 10.sp) },
+                    )
+                    FilterChip(
+                        selected = preferences.theme == DesktopSettings.LIGHT_THEME,
+                        onClick = {
+                            onPreferencesChanged(preferences.copy(theme = DesktopSettings.LIGHT_THEME))
+                        },
+                        label = { Text("Light", fontSize = 10.sp) },
+                    )
+                }
+            }
+        }
         Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),

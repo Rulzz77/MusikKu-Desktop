@@ -2,9 +2,9 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [main, feature/windows-audio-engine, feature/ytmusic-search, feature/youtube-streaming, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists, feature/spotify-public-playlist-import, feature/sleep-timer, feature/synced-lyrics, feature/library-backup-restore, feature/offline-library, feature/offline-backup-v2, feature/settings-persistence]
+    branches: [main, feature/windows-audio-engine, feature/ytmusic-search, feature/youtube-streaming, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists, feature/spotify-public-playlist-import, feature/sleep-timer, feature/synced-lyrics, feature/library-backup-restore, feature/offline-library, feature/offline-backup-v2, feature/settings-persistence, feature/light-dark-theme]
   pull_request:
-    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine, feature/ytmusic-search, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists, feature/sleep-timer, feature/synced-lyrics, feature/library-backup-restore, feature/offline-library, feature/offline-backup-v2, feature/settings-persistence]
+    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine, feature/ytmusic-search, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists, feature/sleep-timer, feature/synced-lyrics, feature/library-backup-restore, feature/offline-library, feature/offline-backup-v2, feature/settings-persistence, feature/light-dark-theme]
   workflow_dispatch:
 
 permissions:
