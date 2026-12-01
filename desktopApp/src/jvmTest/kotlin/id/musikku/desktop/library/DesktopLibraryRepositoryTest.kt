@@ -106,6 +106,16 @@ class DesktopLibraryRepositoryTest {
                 addedAtEpochMillis = 1L,
             )
         }
+        assertFailsWith<IllegalArgumentException> {
+            DesktopSavedTrack(
+                videoId = "",
+                localPath = "C:\\Music\\file.mp3",
+                title = "ID kosong",
+                artist = "Test",
+                durationText = null,
+                addedAtEpochMillis = 1L,
+            )
+        }
     }
 
     @Test

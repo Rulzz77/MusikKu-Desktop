@@ -30,13 +30,19 @@ data class DesktopSavedTrack(
     val addedAtEpochMillis: Long,
 ) {
     init {
-        require((!videoId.isNullOrBlank()) xor (!localPath.isNullOrBlank())) {
+        require(videoId == null || videoId.isNotBlank()) {
+            "ID video YouTube Music tidak boleh kosong."
+        }
+        require(localPath == null || localPath.isNotBlank()) {
+            "Lokasi file audio tidak boleh kosong."
+        }
+        require((videoId != null) xor (localPath != null)) {
             "Lagu harus berasal dari tepat satu sumber: YouTube Music atau file lokal."
         }
     }
 
     val stableId: String
-        get() = videoId?.let { "youtube:$it" } ?: "file:${localPath.orEmpty().lowercase()}"
+        get() = videoId?.let { "youtube:$it" } ?: "file:${requireNotNull(localPath).lowercase()}"
 }
 
 data class DesktopPlaylist(

@@ -245,7 +245,7 @@ fun MusicSearchEntry.Track.toPlaybackQueueItem(): PlaybackQueueItem = PlaybackQu
 )
 
 fun DesktopSavedTrack.toPlaybackQueueItem(): PlaybackQueueItem {
-    val youtubeId = videoId
+    val youtubeId = videoId?.takeIf(String::isNotBlank)
     if (youtubeId != null) {
         return PlaybackQueueItem(
             id = "youtube:$youtubeId",
