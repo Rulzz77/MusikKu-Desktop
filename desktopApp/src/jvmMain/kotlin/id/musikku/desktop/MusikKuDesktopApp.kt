@@ -344,7 +344,7 @@ fun MusikKuDesktopApp() {
             PlaylistPickerDialog(
                 track = track,
                 playlists = playlists,
-                onDismiss = { trackToAddToPlaylist = null },
+                onDismiss = { if (!showCreatePlaylist) trackToAddToPlaylist = null },
                 onCreatePlaylist = { showCreatePlaylist = true },
                 onAddToPlaylist = { playlistId -> addTrackToPlaylist(playlistId, track) },
             )
