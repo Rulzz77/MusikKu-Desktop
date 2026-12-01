@@ -15,7 +15,7 @@ Player lokal menyediakan:
 
 Backend MPV Desktop mendukung banyak format audio termasuk MP3, AAC, FLAC, Opus, AC-3/E-AC-3 dan format lain yang tercantum di dokumentasi upstream. Hasil pemutaran masih perlu validasi suara pada perangkat Windows fisik.
 
-Pencarian YouTube Music dan jalur stream langsung sudah diimplementasikan dalam kode. Validasi pemutaran stream nyata di Windows masih perlu dilakukan. Spotify Import, playlist persisten, queue, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
+Pencarian YouTube Music dan jalur stream langsung sudah diimplementasikan dalam kode. Playlist lokal juga sudah dapat dibuat, diisi dari hasil pencarian, dibuka, dan diubah tanpa login; data disimpan pada folder AppData pengguna Windows. Validasi pemutaran stream nyata dan penyimpanan pada instalasi Windows masih perlu dilakukan. Spotify Import, queue, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
 
 ## Teknologi
 

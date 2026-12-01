@@ -5,13 +5,13 @@ This is a tracking document, not a claim that every Android feature already work
 | Area | Desktop target | Status |
 |---|---|---|
 | Application shell and navigation | Standalone resizable Windows app | Implemented in UI; Windows run validation pending |
-| Home / Explore / Search / Library | Desktop-optimized pages | UI implemented; YouTube Music guest search integrated; remaining catalogue pages pending |
+| Home / Explore / Search / Library | Desktop-optimized pages | UI implemented; YouTube Music guest search and local playlist Library integrated; remaining catalogue pages pending |
 | Settings | Desktop-only preferences | Information layout implemented; persistence pending |
 | Local audio playback | File picker, MPV playback, play/pause, seek, software volume | Implemented in code; physical Windows audio validation pending |
 | Audio formats | MP3, AAC, FLAC, Opus, and MPV-supported formats | Supplied by the pinned MPV/FFmpeg runtime; sample-file matrix pending |
 | YouTube Music search and playback | Guest catalogue search, direct audio URL resolution, MPV streaming | Implemented in code; Windows live-stream validation pending |
 | Spotify Import | Playlist import and persistent matching | Planned |
-| Local playlists and personal collection | Desktop filesystem/database storage | Planned |
+| Local playlists and personal collection | Create, list, delete playlists; save/remove YouTube Music tracks; persistent JSON storage under the current Windows user's app-data folder | Implemented in code; Windows user-data persistence validation pending |
 | Queue, history, shuffle, sleep timer | Desktop playback controller | Planned |
 | Lyrics and translation | JVM-compatible provider logic | Planned |
 | Canvas / artwork motion | Desktop video decoding and rendering | Planned |
