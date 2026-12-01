@@ -142,7 +142,10 @@ class MusicSearchParserTest {
     ): String {
         val titleJson = Json.encodeToStringForTest(title)
         val videoIdJson = Json.encodeToStringForTest(videoId)
-        val subtitleJson = subtitle.joinToString(",") { """{"text":${Json.encodeToStringForTest(it)}}""" }
+        val subtitleRuns = subtitle.flatMapIndexed { index, value ->
+            if (index == 0) listOf(value) else listOf(" • ", value)
+        }
+        val subtitleJson = subtitleRuns.joinToString(",") { """{"text":${Json.encodeToStringForTest(it)}}""" }
         return """
             {
               "musicResponsiveListItemRenderer": {
