@@ -6,6 +6,7 @@ import org.openani.mediamp.MediampPlayer
 import org.openani.mediamp.compose.rememberMediampPlayer
 import org.openani.mediamp.features.AudioLevelController
 import org.openani.mediamp.playUri
+import org.openani.mediamp.source.UriMediaData
 import org.openani.mediamp.togglePlayWhenReady
 import java.io.File
 
@@ -23,6 +24,16 @@ internal class DesktopAudioEngine(
         require(file.isFile) { "File audio tidak ditemukan." }
         require(file.canRead()) { "File audio tidak dapat dibaca." }
         player.playUri(file.toURI().toString(), playWhenReady = true)
+    }
+
+    suspend fun openRemoteStream(url: String, headers: Map<String, String>) {
+        require(url.startsWith("https://")) { "Stream audio harus menggunakan HTTPS." }
+        require(url.length <= 16_384) { "Alamat stream terlalu panjang." }
+        require(headers.size <= 24) { "Header stream tidak valid." }
+        player.setMediaData(
+            UriMediaData(url, headers),
+            playWhenReady = true,
+        )
     }
 
     fun togglePlayback() = player.togglePlayWhenReady()
