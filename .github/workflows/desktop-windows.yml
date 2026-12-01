@@ -2,9 +2,9 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [main, feature/windows-audio-engine, feature/ytmusic-search, feature/youtube-streaming]
+    branches: [main, feature/windows-audio-engine, feature/ytmusic-search, feature/youtube-streaming, feature/local-playlists, feature/queue-playback-controller]
   pull_request:
-    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine, feature/ytmusic-search]
+    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine, feature/ytmusic-search, feature/local-playlists]
   workflow_dispatch:
 
 permissions:
