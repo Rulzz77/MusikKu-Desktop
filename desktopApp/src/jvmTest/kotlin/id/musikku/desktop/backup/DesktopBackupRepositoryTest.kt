@@ -130,6 +130,51 @@ class DesktopBackupRepositoryTest {
     }
 
     @Test
+    fun rejectsOfflineAudioChecksumMismatchWithoutReplacingCurrentCollection() {
+        val directory = Files.createTempDirectory("musikku-backup-offline-corrupt")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val manualFile = directory.resolve("data/spotify-manual-matches.json")
+            val offlineDirectory = directory.resolve("data/OfflineMusic")
+            DesktopLibraryRepository(libraryFile).save(emptyList())
+            val source = directory.resolve("original.mp3")
+            Files.write(source, byteArrayOf(1, 2, 3, 4, 5, 6))
+            val offlineRepository = OfflineLibraryRepository(offlineDirectory)
+            val current = offlineRepository.importFiles(listOf(source)).added.single()
+            val backupRepository = DesktopBackupRepository(libraryFile, manualFile, offlineDirectory)
+            val backup = directory.resolve("valid.zip")
+            backupRepository.createBackup(backup)
+
+            val corrupted = directory.resolve("corrupted.zip")
+            ZipInputStream(Files.newInputStream(backup)).use { input ->
+                ZipOutputStream(Files.newOutputStream(corrupted)).use { output ->
+                    while (true) {
+                        val entry = input.nextEntry ?: break
+                        output.putNextEntry(ZipEntry(entry.name))
+                        if (entry.name.startsWith("offline/") &&
+                            entry.name != "offline/" + DesktopBackupRepository.OFFLINE_INDEX_FILE
+                        ) {
+                            output.write(byteArrayOf(99, 98, 97))
+                        } else {
+                            input.copyTo(output)
+                        }
+                        output.closeEntry()
+                        input.closeEntry()
+                    }
+                }
+            }
+
+            assertFailsWith<IllegalArgumentException> {
+                backupRepository.restoreBackup(corrupted)
+            }
+            assertEquals(current, offlineRepository.load().single())
+            assertTrue(Files.exists(offlineRepository.fileFor(current)))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedBackupBeforeReplacingExistingData() {
         val directory = Files.createTempDirectory("musikku-backup-invalid")
         try {
