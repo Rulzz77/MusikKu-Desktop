@@ -71,7 +71,7 @@ internal object MusicSearchParser {
         return MusicSearchEntry.Track(
             videoId = videoId,
             title = title,
-            artist = artistFrom(parts, rowType),
+            artist = artistFrom(parts),
             thumbnailUrl = thumbnail.url,
             durationText = parts.firstOrNull { DURATION.matches(it) },
         )
@@ -150,7 +150,7 @@ internal object MusicSearchParser {
             .obj("text").runs()
         val parts = subtitle.split(BULLET).map(String::trim).filter(String::isNotBlank)
         val rowType = parts.firstOrNull().orEmpty()
-        if (isPodcast(rowType)) return null
+        if (isPodcast(rowType) || isPodcastType(renderer)) return null
 
         val thumbnail = renderer.thumbnail()
         if (isVideo(rowType, thumbnail.width, thumbnail.height)) return null
@@ -169,19 +169,30 @@ internal object MusicSearchParser {
         )
     }
 
-    private fun artistFrom(parts: List<String>, rowType: String): String {
-        val ignored = setOf("song", "video", "single", "album", "playlist", "artist", "episode")
-        return parts.firstOrNull { part ->
-            !part.equals(rowType, ignoreCase = true) &&
-                part.lowercase() !in ignored &&
+    private fun artistFrom(parts: List<String>): String {
+        val typeMarkers = setOf("song", "video", "single", "album", "playlist", "artist", "episode")
+        val values = if (parts.firstOrNull()?.lowercase() in typeMarkers) parts.drop(1) else parts
+        return values.firstOrNull { part ->
+            part.lowercase() !in typeMarkers &&
                 !DURATION.matches(part) &&
                 !YEAR.matches(part) &&
                 !TALLY.matches(part)
         } ?: "Unknown artist"
     }
 
+
     private fun isPodcast(rowType: String): Boolean =
         rowType.equals("episode", ignoreCase = true)
+
+    private fun isPodcastType(renderer: JsonObject): Boolean {
+        val musicVideoType = renderer.obj("navigationEndpoint")
+            .obj("watchEndpoint")
+            .obj("watchEndpointMusicSupportedConfigs")
+            .obj("watchEndpointMusicConfig")
+            .str("musicVideoType")
+            .orEmpty()
+        return "PODCAST" in musicVideoType
+    }
 
     private fun isVideo(rowType: String, width: Int?, height: Int?): Boolean {
         if (rowType.equals("video", ignoreCase = true)) return true
