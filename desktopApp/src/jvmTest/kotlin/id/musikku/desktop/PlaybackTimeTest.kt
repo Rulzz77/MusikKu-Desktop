@@ -13,7 +13,7 @@ class PlaybackTimeTest {
     @Test
     fun formatsMinutesAndSeconds() {
         assertEquals("3:07", formatPlaybackTime(187_000L))
-        assertEquals("61:01", formatPlaybackTime(3_661_000L - 60_000L))
+        assertEquals("59:59", formatPlaybackTime(3_599_000L))
     }
 
     @Test
