@@ -2,9 +2,9 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [main, feature/windows-audio-engine]
+    branches: [main, feature/windows-audio-engine, feature/ytmusic-search]
   pull_request:
-    branches: [main, feature/desktop-app-shell]
+    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine]
   workflow_dispatch:
 
 permissions:
