@@ -98,6 +98,8 @@ import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
 import id.musikku.desktop.backup.DesktopBackupRepository
+import id.musikku.desktop.download.OfflineLibraryRepository
+import id.musikku.desktop.download.OfflineTrack
 import id.musikku.desktop.lyrics.DesktopLyricsRepository
 import id.musikku.desktop.lyrics.DesktopLyricsTranslation
 import id.musikku.desktop.lyrics.LyricsPage
@@ -139,6 +141,7 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
     Lyrics("Lyrics", Icons.Default.MusicNote, "SYNCED LYRICS"),
     Spotify("Spotify Import", Icons.Default.PlaylistAdd, "PUBLIC PLAYLIST"),
     Library("Library", Icons.Default.Album, "YOUR COLLECTION"),
+    Offline("Offline", Icons.Default.FolderOpen, "LOCAL AUDIO"),
     Settings("Settings", Icons.Default.Settings, "PREFERENCES"),
 }
 
@@ -179,6 +182,15 @@ fun MusikKuDesktopApp() {
     var playlists by remember { mutableStateOf(initialLibrary.getOrDefault(emptyList())) }
     var libraryError by remember {
         mutableStateOf(initialLibrary.exceptionOrNull()?.let { "Library lokal tidak dapat dibaca: ${it.message ?: "file tidak valid"}" })
+    }
+    val offlineRepository = remember { OfflineLibraryRepository() }
+    val initialOffline = remember { runCatching { offlineRepository.load() } }
+    var offlineTracks by remember { mutableStateOf(initialOffline.getOrDefault(emptyList())) }
+    var offlineNotice by remember {
+        mutableStateOf(initialOffline.exceptionOrNull()?.let { "Koleksi offline tidak dapat dibaca: ${it.message ?: "file tidak valid"}" })
+    }
+    var offlineStorageBytes by remember {
+        mutableStateOf(runCatching { offlineRepository.summary().totalBytes }.getOrDefault(0L))
     }
     var libraryNotice by remember { mutableStateOf<String?>(null) }
     var backupNotice by remember { mutableStateOf<String?>(null) }
@@ -290,6 +302,57 @@ fun MusikKuDesktopApp() {
         }
         val error = persistLibrary(updated)
         libraryNotice = error ?: "${newTracks.size} file lokal ditambahkan. File tetap berada di folder aslinya."
+    }
+
+    fun refreshOfflineLibrary() {
+        runCatching {
+            offlineTracks = offlineRepository.load()
+            offlineStorageBytes = offlineRepository.summary().totalBytes
+            offlineNotice = null
+        }.onFailure { failure ->
+            offlineNotice = "Koleksi offline gagal dimuat: " + (failure.message ?: "kesalahan file")
+        }
+    }
+
+    fun importOfflineAudio() {
+        val selectedFiles = chooseAudioFiles()
+        if (selectedFiles.isEmpty()) return
+        runCatching {
+            offlineRepository.importFiles(selectedFiles.map { it.toPath() })
+        }.onSuccess { result ->
+            refreshOfflineLibrary()
+            offlineNotice = result.added.size.toString() + " file disalin ke koleksi offline, " +
+                result.duplicatesSkipped + " duplikat dilewati, " + result.rejected + " file ditolak."
+        }.onFailure { failure ->
+            offlineNotice = "Impor offline gagal: " + (failure.message ?: "kesalahan file")
+        }
+    }
+
+    fun removeOfflineAudio(track: OfflineTrack) {
+        runCatching { offlineRepository.remove(track.id) }
+            .onSuccess {
+                refreshOfflineLibrary()
+                offlineNotice = "File " + track.title + " dihapus dari koleksi offline."
+            }
+            .onFailure { failure ->
+                offlineNotice = "File tidak dapat dihapus: " + (failure.message ?: "kesalahan file")
+            }
+    }
+
+    fun playOfflineAudio(track: OfflineTrack) {
+        runCatching {
+            offlineRepository.fileFor(track).toFile().toPlaybackQueueItem().copy(
+                title = track.title,
+                artist = track.artist,
+                durationText = null,
+            )
+        }.onSuccess { item ->
+            val selectedTrack = queueController.play(item)
+            refreshQueue()
+            playQueueItem(selectedTrack)
+        }.onFailure { failure ->
+            offlineNotice = failure.message ?: "File offline tidak dapat diputar."
+        }
     }
 
     fun createPlaylist(name: String, firstTrack: MusicSearchEntry.Track?): String? {
@@ -608,6 +671,14 @@ fun MusikKuDesktopApp() {
                                     persistLibrary(updated)
                                 },
                                 onPlayTrack = playSavedTrack,
+                            )
+                            Destination.Offline -> OfflineLibraryPage(
+                                tracks = offlineTracks,
+                                storageBytes = offlineStorageBytes,
+                                notice = offlineNotice,
+                                onImportFiles = ::importOfflineAudio,
+                                onPlayTrack = ::playOfflineAudio,
+                                onRemoveTrack = ::removeOfflineAudio,
                             )
                             Destination.Settings -> SettingsPage(
                                 backupNotice = backupNotice,
