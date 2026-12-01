@@ -54,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -105,6 +106,8 @@ import id.musikku.desktop.lyrics.DesktopLyricsTranslation
 import id.musikku.desktop.lyrics.LyricsPage
 import id.musikku.desktop.spotify.SpotifyImportPage
 import id.musikku.desktop.spotify.SpotifyPlaylistImporter
+import id.musikku.desktop.settings.DesktopSettings
+import id.musikku.desktop.settings.DesktopSettingsRepository
 import java.util.UUID
 import java.awt.Desktop
 import java.net.URI
@@ -157,7 +160,13 @@ fun MusikKuDesktopApp() {
         }
     }
 
-    var selected by rememberSaveable { mutableStateOf(Destination.Home.name) }
+    val settingsRepository = remember { DesktopSettingsRepository() }
+    val initialSettings = remember { runCatching { settingsRepository.load() } }
+    var appSettings by remember { mutableStateOf(initialSettings.getOrDefault(DesktopSettings())) }
+    var settingsNotice by remember {
+        mutableStateOf(initialSettings.exceptionOrNull()?.let { "Pengaturan gagal dimuat: ${it.message ?: "file tidak valid"}" })
+    }
+    var selected by rememberSaveable { mutableStateOf(appSettings.startDestination) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
@@ -173,7 +182,7 @@ fun MusikKuDesktopApp() {
     var sleepTimerLabel by remember { mutableStateOf<String?>(null) }
     var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
     var userVolume by remember(audioEngine) {
-        mutableStateOf(audioEngine.audioLevel?.volume?.value ?: 1f)
+        mutableStateOf(appSettings.preferredVolume)
     }
     var sleepFadeMultiplier by remember { mutableStateOf(1f) }
 
@@ -198,6 +207,17 @@ fun MusikKuDesktopApp() {
     val backupRepository = remember { DesktopBackupRepository() }
     var trackToAddToPlaylist by remember { mutableStateOf<MusicSearchEntry.Track?>(null) }
     var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
+
+    fun updateSettings(updated: DesktopSettings, showFeedback: Boolean = true) {
+        runCatching {
+            settingsRepository.save(updated)
+        }.onSuccess {
+            appSettings = updated
+            if (showFeedback) settingsNotice = "Pengaturan berhasil disimpan."
+        }.onFailure { failure ->
+            settingsNotice = "Pengaturan gagal disimpan: " + (failure.message ?: "kesalahan file")
+        }
+    }
 
     fun persistLibrary(updated: List<DesktopPlaylist>): String? {
         return runCatching {
@@ -581,6 +601,8 @@ fun MusikKuDesktopApp() {
                 audioEngine.stop()
                 audioEngine.setVolume(userVolume)
                 playbackNotice = "Sleep timer selesai setelah lagu berakhir."
+            } else if (!appSettings.autoPlayNext) {
+                playbackNotice = "Lagu selesai. Auto-next sedang dimatikan."
             } else {
                 val next = queueController.next(autoAdvance = true)
                 refreshQueue()
@@ -685,7 +707,14 @@ fun MusikKuDesktopApp() {
                                 onRemoveTrack = ::removeOfflineAudio,
                             )
                             Destination.Settings -> SettingsPage(
+                                preferences = appSettings,
+                                preferencesNotice = settingsNotice,
                                 backupNotice = backupNotice,
+                                onPreferencesChanged = { updated ->
+                                    updateSettings(updated)
+                                    userVolume = updated.preferredVolume
+                                    audioEngine.setVolume(updated.preferredVolume * sleepFadeMultiplier)
+                                },
                                 onCreateBackup = ::createLibraryBackup,
                                 onRestoreBackup = ::selectLibraryBackupToRestore,
                             )
@@ -712,7 +741,8 @@ fun MusikKuDesktopApp() {
                         volume = userVolume,
                         onVolumeChanged = { requested ->
                             userVolume = requested
-                            audioEngine.setVolume((requested * sleepFadeMultiplier))
+                            updateSettings(appSettings.copy(preferredVolume = requested), showFeedback = false)
+                            audioEngine.setVolume(requested * sleepFadeMultiplier)
                         },
                         onOpenFile = openLocalFile,
                     )
@@ -2048,7 +2078,10 @@ private fun formatStorageSize(bytes: Long): String {
 
 @Composable
 private fun SettingsPage(
+    preferences: DesktopSettings,
+    preferencesNotice: String?,
     backupNotice: String?,
+    onPreferencesChanged: (DesktopSettings) -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
 ) {
@@ -2061,19 +2094,67 @@ private fun SettingsPage(
         SettingsGroup(
             title = "Tampilan",
             rows = listOf(
-                "Tema aplikasi" to "Dark theme dengan aksen pink dan lilac",
-                "Bahasa" to "Indonesia dan English",
-                "Animasi" to "Preferensi animasi dan pengurangan gerakan",
+                "Tema" to "Mode gelap dengan aksen pink dan lilac; mode terang belum diaktifkan.",
+                "Bahasa antarmuka" to "Bahasa Indonesia; terjemahan global UI belum diaktifkan.",
+                "Animasi" to "Preferensi pengurangan gerakan belum diaktifkan.",
             ),
         )
-        SettingsGroup(
-            title = "Pemutaran",
-            rows = listOf(
-                "Kualitas audio" to "Pengaturan kualitas stream",
-                "Crossfade & AutoMix" to "Transisi dan pencampuran lagu",
-                "Perangkat audio" to "Speaker, headphone, dan USB DAC",
-            ),
-        )
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Preferensi pemutaran", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Halaman awal", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("Home", "Search", "Library").forEach { destination ->
+                        FilterChip(
+                            selected = preferences.startDestination == destination,
+                            onClick = {
+                                onPreferencesChanged(preferences.copy(startDestination = destination))
+                            },
+                            label = { Text(destination, fontSize = 9.sp) },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Volume awal", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                        Text(
+                            (preferences.preferredVolume * 100f).toInt().toString() + "%",
+                            color = MutedText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+                Slider(
+                    value = preferences.preferredVolume,
+                    onValueChange = { value ->
+                        onPreferencesChanged(preferences.copy(preferredVolume = value.coerceIn(0f, 1f)))
+                    },
+                    valueRange = 0f..1f,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Auto-next", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                        Text(
+                            "Putar lagu berikutnya otomatis saat lagu selesai.",
+                            color = MutedText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = preferences.autoPlayNext,
+                        onCheckedChange = { enabled ->
+                            onPreferencesChanged(preferences.copy(autoPlayNext = enabled))
+                        },
+                    )
+                }
+                preferencesNotice?.let { notice ->
+                    Text(notice, color = if (notice.startsWith("Pengaturan gagal")) AccentPink else MutedText, fontSize = 10.sp)
+                }
+            }
+        }
         SettingsGroup(
             title = "Data & penyimpanan",
             rows = listOf(
