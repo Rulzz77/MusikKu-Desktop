@@ -46,7 +46,7 @@ Target distribusi dikonfigurasi sebagai MSI dan EXE. Dari Windows:
 gradle :desktopApp:packageDistributionForCurrentOS
 ```
 
-Hasil packaging berada di `desktopApp/build/compose/binaries/`. CI membuat paket Windows untuk memastikan runtime native dapat dipaketkan; installer belum menjadi rilis publik.
+Hasil packaging berada di `desktopApp/build/compose/binaries/`. Rilis Windows dibuat melalui workflow GitHub Actions dan dipublikasikan pada halaman [GitHub Releases](https://github.com/Rulzz77/MusikKu-Desktop/releases). Rilis awal ditandai sebagai pre-release karena pemutaran audio masih perlu diuji langsung pada perangkat Windows.
 
 ## Lisensi runtime audio
 
