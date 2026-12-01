@@ -13,7 +13,7 @@ This is a tracking document, not a claim that every Android feature already work
 | Spotify Import | Import public playlist links without Spotify login; strict YouTube Music matching, manual replacement, and local playlist save | Implemented in code; public playlist/network and Windows validation pending |
 | Local playlists and personal collection | Create, list, delete playlists; save/remove YouTube Music tracks and local file references; persistent JSON storage under the current Windows user's app-data folder | Implemented in code; Windows user-data persistence and local-file playback validation pending |
 | Queue, playback history, shuffle, repeat | Add to queue from search, queue dialog, next/previous, automatic next on track end | Implemented in code; real Windows playback transition validation pending |
-| Sleep timer | Stop playback after a selected interval | Planned |
+| Sleep timer | 5-minute to 12-hour countdown, stop after current track, and a 30-second volume fade | Implemented in code; playback timing and fade validation pending on Windows |
 | Lyrics and translation | JVM-compatible provider logic | Planned |
 | Canvas / artwork motion | Desktop video decoding and rendering | Planned |
 | Downloads and offline library | Desktop download manager and file storage | Planned |
