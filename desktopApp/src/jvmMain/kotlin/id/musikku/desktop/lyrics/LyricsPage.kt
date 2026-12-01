@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 fun LyricsPage(
     track: PlaybackQueueItem?,
     positionMs: Long,
+    reduceMotion: Boolean = false,
     onSeek: (Long) -> Unit,
 ) {
     var lyrics by remember(track?.id) { mutableStateOf<DesktopLyricsResult?>(null) }
@@ -77,9 +78,12 @@ fun LyricsPage(
 
     val lines = lyrics?.lines.orEmpty()
     val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }
-    LaunchedEffect(activeIndex, lines.size) {
+    LaunchedEffect(activeIndex, lines.size, reduceMotion) {
         if (activeIndex >= 0 && lines.isNotEmpty()) {
-            runCatching { listState.animateScrollToItem(activeIndex) }
+            runCatching {
+                if (reduceMotion) listState.scrollToItem(activeIndex)
+                else listState.animateScrollToItem(activeIndex)
+            }
         }
     }
 

@@ -54,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -105,6 +106,8 @@ import id.musikku.desktop.lyrics.DesktopLyricsTranslation
 import id.musikku.desktop.lyrics.LyricsPage
 import id.musikku.desktop.spotify.SpotifyImportPage
 import id.musikku.desktop.spotify.SpotifyPlaylistImporter
+import id.musikku.desktop.settings.DesktopPreferences
+import id.musikku.desktop.settings.DesktopPreferencesRepository
 import java.util.UUID
 import java.awt.Desktop
 import java.net.URI
@@ -162,6 +165,12 @@ fun MusikKuDesktopApp() {
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val audioEngine = rememberDesktopAudioEngine()
+    val preferencesRepository = remember { DesktopPreferencesRepository() }
+    val initialPreferences = remember { runCatching { preferencesRepository.load() } }
+    var desktopPreferences by remember { mutableStateOf(initialPreferences.getOrDefault(DesktopPreferences())) }
+    var settingsNotice by remember {
+        mutableStateOf(initialPreferences.exceptionOrNull()?.let { "Pengaturan tidak dapat dibaca: " + (it.message ?: "file tidak valid") })
+    }
     val scope = rememberCoroutineScope()
     val queueController = remember { PlaybackQueueController() }
     var queueRevision by remember { mutableStateOf(0) }
@@ -172,10 +181,15 @@ fun MusikKuDesktopApp() {
     var sleepTimerRevision by remember { mutableStateOf(0) }
     var sleepTimerLabel by remember { mutableStateOf<String?>(null) }
     var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
-    var userVolume by remember(audioEngine) {
-        mutableStateOf(audioEngine.audioLevel?.volume?.value ?: 1f)
-    }
+    var userVolume by remember(audioEngine) { mutableStateOf(desktopPreferences.volume) }
     var sleepFadeMultiplier by remember { mutableStateOf(1f) }
+
+    fun persistPreferences(updated: DesktopPreferences) {
+        runCatching { preferencesRepository.save(updated) }
+            .onSuccess { desktopPreferences = updated; settingsNotice = null }
+            .onFailure { failure -> settingsNotice = "Pengaturan gagal disimpan: " + (failure.message ?: "kesalahan file") }
+    }
+    LaunchedEffect(audioEngine) { audioEngine.setVolume(userVolume) }
 
     val libraryRepository = remember { DesktopLibraryRepository() }
     val initialLibrary = remember { runCatching { libraryRepository.load() } }
@@ -532,7 +546,7 @@ fun MusikKuDesktopApp() {
         }
     }
 
-    LaunchedEffect(sleepTimerRevision, userVolume) {
+    LaunchedEffect(sleepTimerRevision, userVolume, desktopPreferences.sleepTimerFadeEnabled) {
         val snapshot = sleepTimer.snapshot()
         if (!snapshot.isRunning) {
             sleepTimerLabel = null
@@ -563,7 +577,7 @@ fun MusikKuDesktopApp() {
                 break
             }
 
-            val multiplier = SleepTimerController.calculateFadeVolume(remaining)
+            val multiplier = SleepTimerController.calculateFadeVolume(remaining, fadeEnabled = desktopPreferences.sleepTimerFadeEnabled)
             sleepFadeMultiplier = multiplier
             audioEngine.setVolume((userVolume * multiplier))
             sleepTimerLabel = formatSleepTimerLabel(remaining)
@@ -580,14 +594,12 @@ fun MusikKuDesktopApp() {
                 audioEngine.stop()
                 audioEngine.setVolume(userVolume)
                 playbackNotice = "Sleep timer selesai setelah lagu berakhir."
-            } else {
+            } else if (desktopPreferences.autoPlayNext) {
                 val next = queueController.next(autoAdvance = true)
                 refreshQueue()
-                if (next != null) {
-                    playQueueItem(next)
-                } else {
-                    playbackNotice = "Antrian selesai."
-                }
+                if (next != null) playQueueItem(next) else playbackNotice = "Antrian selesai."
+            } else {
+                playbackNotice = "Lagu selesai. Autoplay nonaktif."
             }
         }
     }
@@ -646,6 +658,7 @@ fun MusikKuDesktopApp() {
                             Destination.Lyrics -> LyricsPage(
                                 track = queueSnapshot.current,
                                 positionMs = lyricsPositionMs,
+                                reduceMotion = desktopPreferences.reduceMotion,
                                 onSeek = audioEngine::seekTo,
                             )
                             Destination.Spotify -> SpotifyImportPage(
@@ -684,6 +697,16 @@ fun MusikKuDesktopApp() {
                                 onRemoveTrack = ::removeOfflineAudio,
                             )
                             Destination.Settings -> SettingsPage(
+                                preferences = desktopPreferences,
+                                notice = settingsNotice,
+                                onVolumeChanged = { requested ->
+                                    userVolume = requested.coerceIn(0f, 1f)
+                                    audioEngine.setVolume(userVolume * sleepFadeMultiplier)
+                                    persistPreferences(desktopPreferences.copy(volume = userVolume))
+                                },
+                                onAutoPlayNextChanged = { persistPreferences(desktopPreferences.copy(autoPlayNext = it)) },
+                                onSleepTimerFadeChanged = { persistPreferences(desktopPreferences.copy(sleepTimerFadeEnabled = it)) },
+                                onReduceMotionChanged = { persistPreferences(desktopPreferences.copy(reduceMotion = it)) },
                                 backupNotice = backupNotice,
                                 onCreateBackup = ::createLibraryBackup,
                                 onRestoreBackup = ::selectLibraryBackupToRestore,
@@ -710,9 +733,10 @@ fun MusikKuDesktopApp() {
                         onOpenSleepTimer = { showSleepTimerDialog = true },
                         volume = userVolume,
                         onVolumeChanged = { requested ->
-                            userVolume = requested
-                            audioEngine.setVolume((requested * sleepFadeMultiplier))
+                            userVolume = requested.coerceIn(0f, 1f)
+                            audioEngine.setVolume(userVolume * sleepFadeMultiplier)
                         },
+                        onVolumeChangeFinished = { persistPreferences(desktopPreferences.copy(volume = userVolume)) },
                         onOpenFile = openLocalFile,
                     )
                 }
@@ -2047,6 +2071,12 @@ private fun formatStorageSize(bytes: Long): String {
 
 @Composable
 private fun SettingsPage(
+    preferences: DesktopPreferences,
+    notice: String?,
+    onVolumeChanged: (Float) -> Unit,
+    onAutoPlayNextChanged: (Boolean) -> Unit,
+    onSleepTimerFadeChanged: (Boolean) -> Unit,
+    onReduceMotionChanged: (Boolean) -> Unit,
     backupNotice: String?,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
@@ -2057,20 +2087,58 @@ private fun SettingsPage(
     ) {
         Text("Atur pengalaman Desktop", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text("Pengaturan akan disimpan secara terpisah dari aplikasi Android.", color = MutedText, fontSize = 11.sp)
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Tampilan", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Tema gelap dengan aksen pink dan lilac", color = MutedText, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Kurangi animasi", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Mengurangi gerakan otomatis pada halaman lirik.", color = MutedText, fontSize = 9.sp)
+                    }
+                    Switch(checked = preferences.reduceMotion, onCheckedChange = onReduceMotionChanged)
+                }
+            }
+        }
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Pemutaran", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Volume awal", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Simpan volume untuk sesi berikutnya.", color = MutedText, fontSize = 9.sp)
+                    }
+                    Text((preferences.volume * 100).toInt().toString() + "%", color = AccentLilac, fontSize = 10.sp)
+                }
+                Slider(value = preferences.volume, onValueChange = onVolumeChanged)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Putar lagu berikutnya otomatis", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Lanjutkan antrian setelah lagu selesai.", color = MutedText, fontSize = 9.sp)
+                    }
+                    Switch(checked = preferences.autoPlayNext, onCheckedChange = onAutoPlayNextChanged)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Fade Sleep Timer", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Turunkan volume selama 30 detik terakhir.", color = MutedText, fontSize = 9.sp)
+                    }
+                    Switch(checked = preferences.sleepTimerFadeEnabled, onCheckedChange = onSleepTimerFadeChanged)
+                }
+            }
+        }
+        if (notice != null) {
+            Surface(color = ElevatedSurface, shape = RoundedCornerShape(10.dp)) {
+                Text(notice, color = PrimaryText, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(10.dp))
+            }
+        }
         SettingsGroup(
-            title = "Tampilan",
+            title = "Fitur lainnya",
             rows = listOf(
-                "Tema aplikasi" to "Dark theme dengan aksen pink dan lilac",
-                "Bahasa" to "Indonesia dan English",
-                "Animasi" to "Preferensi animasi dan pengurangan gerakan",
-            ),
-        )
-        SettingsGroup(
-            title = "Pemutaran",
-            rows = listOf(
-                "Kualitas audio" to "Pengaturan kualitas stream",
-                "Crossfade & AutoMix" to "Transisi dan pencampuran lagu",
-                "Perangkat audio" to "Speaker, headphone, dan USB DAC",
+                "Kualitas audio" to "Mengikuti format dan bitrate stream yang tersedia.",
+                "Crossfade & AutoMix" to "Belum diaktifkan pada Desktop.",
+                "Perangkat audio" to "Mengikuti perangkat output default Windows.",
+                "Bahasa" to "Antarmuka Desktop saat ini menggunakan Bahasa Indonesia.",
             ),
         )
         SettingsGroup(
@@ -2171,6 +2239,7 @@ private fun PlayerDock(
     onOpenSleepTimer: () -> Unit,
     volume: Float,
     onVolumeChanged: (Float) -> Unit,
+    onVolumeChangeFinished: () -> Unit,
     onOpenFile: () -> Unit,
 ) {
     val playerState by engine.player.state.collectAsState()
@@ -2321,6 +2390,7 @@ private fun PlayerDock(
                     Slider(
                         value = volume.coerceIn(0f, audioLevel.maxVolume),
                         onValueChange = onVolumeChanged,
+                        onValueChangeFinished = onVolumeChangeFinished,
                         valueRange = 0f..audioLevel.maxVolume,
                         modifier = Modifier.width(94.dp),
                     )
