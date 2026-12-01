@@ -40,7 +40,7 @@ data class PlaybackQueueSnapshot(
 
     val canPlayNext: Boolean
         get() = upcoming.isNotEmpty() ||
-            (repeatMode == PlaybackRepeatMode.ALL && history.isNotEmpty()) ||
+            (repeatMode == PlaybackRepeatMode.ALL && (history.isNotEmpty() || currentId != null)) ||
             (currentId == null && queue.isNotEmpty())
 }
 
@@ -146,19 +146,14 @@ class PlaybackQueueController(
         }
 
         if (repeatMode == PlaybackRepeatMode.ALL) {
-            val repeated = takeRepeatTrack() ?: return if (autoAdvance) {
-                rememberPlayed(current)
-                queue.removeAll { it.id == current.id }
-                currentId = null
-                null
-            } else {
-                null
-            }
-            rememberPlayed(current)
+            val repeated = takeRepeatTrack()
+            if (repeated == null && !autoAdvance) return null
+            val nextTrack = repeated ?: current
+            if (nextTrack.id != current.id) rememberPlayed(current)
             queue.removeAll { it.id == current.id }
-            queue.add(0, repeated)
-            currentId = repeated.id
-            return repeated
+            queue.add(0, nextTrack)
+            currentId = nextTrack.id
+            return nextTrack
         }
 
         if (autoAdvance) {

@@ -236,7 +236,7 @@ fun MusikKuDesktopApp() {
                                 currentFileName = item.title
                                 playbackNotice = stream.bitrate
                                     ?.takeIf { it > 0 }
-                                    ?.let { "YouTube Music · \${it / 1000} kbps" }
+                                    ?.let { "YouTube Music · ${it / 1000} kbps" }
                                     ?: "YouTube Music"
                                 lastError = null
                                 break
@@ -260,7 +260,7 @@ fun MusikKuDesktopApp() {
             }
             PlaybackSource.LOCAL_FILE -> {
                 val file = File(item.sourceId)
-                playbackNotice = "Membuka \${file.name}..."
+                playbackNotice = "Membuka ${file.name}..."
                 scope.launch {
                     try {
                         audioEngine.openLocalFile(file)
@@ -288,9 +288,9 @@ fun MusikKuDesktopApp() {
         val added = queueController.enqueue(track.toPlaybackQueueItem())
         if (added) {
             refreshQueue()
-            playbackNotice = "\${track.title} ditambahkan ke antrian."
+            playbackNotice = "${track.title} ditambahkan ke antrian."
         } else {
-            playbackNotice = "\${track.title} sudah ada di antrian."
+            playbackNotice = "${track.title} sudah ada di antrian."
         }
     }
 
@@ -1459,7 +1459,7 @@ private fun PlaybackQueueDialog(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Text(
-                    if (snapshot.upcoming.isEmpty()) "Tidak ada lagu berikutnya" else "\${snapshot.upcoming.size} lagu berikutnya",
+                    if (snapshot.upcoming.isEmpty()) "Tidak ada lagu berikutnya" else "${snapshot.upcoming.size} lagu berikutnya",
                     color = MutedText,
                     fontSize = 10.sp,
                 )

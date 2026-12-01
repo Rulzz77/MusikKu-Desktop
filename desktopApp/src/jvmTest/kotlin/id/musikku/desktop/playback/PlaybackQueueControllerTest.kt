@@ -102,6 +102,19 @@ class PlaybackQueueControllerTest {
     }
 
     @Test
+    fun repeatAllRepeatsTheOnlyTrackInTheQueue() {
+        val controller = PlaybackQueueController()
+        val onlyTrack = track("only")
+        controller.play(onlyTrack)
+        controller.cycleRepeatMode()
+
+        assertEquals(PlaybackRepeatMode.ALL, controller.snapshot().repeatMode)
+        assertEquals(onlyTrack, controller.next(autoAdvance = true))
+        assertEquals(onlyTrack, controller.snapshot().current)
+        assertTrue(controller.snapshot().history.isEmpty())
+    }
+
+    @Test
     fun currentTrackCannotBeRemovedButUpcomingCanBeCleared() {
         val controller = PlaybackQueueController()
         val first = track("first")
