@@ -17,6 +17,10 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(compose.material3)
                 implementation(compose.materialIconsExtended)
+                implementation("org.openani.mediamp:mediamp-all:0.5.3")
+                // Bundle the LGPL MPV runtime for Windows x64. Keep this platform-specific
+                // instead of using the all-platform aggregator to avoid GPL Linux binaries.
+                runtimeOnly("org.openani.mediamp:mediamp-mpv-runtime-windows-x64:0.5.3")
             }
         }
         val jvmTest by getting {

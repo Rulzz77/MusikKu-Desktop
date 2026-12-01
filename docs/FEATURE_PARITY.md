@@ -1,14 +1,15 @@
 # Android → Desktop feature parity
 
-This is a tracking document, not a claim that these features already work on Windows.
+This is a tracking document, not a claim that every Android feature already works on Windows.
 
 | Area | Desktop target | Status |
 |---|---|---|
-| Application shell and navigation | Standalone resizable Windows app | Shell implemented; Windows run validation pending |
-| Home / Explore / Search / Library | Desktop-optimized pages | UI scaffolds implemented; data integration pending |
+| Application shell and navigation | Standalone resizable Windows app | Implemented in UI; Windows run validation pending |
+| Home / Explore / Search / Library | Desktop-optimized pages | UI scaffolds implemented; catalog data integration pending |
 | Settings | Desktop-only preferences | Information layout implemented; persistence pending |
-| Player dock | Persistent desktop player controls | Visual placeholder only; playback not active |
-| YouTube Music search and playback | JVM-compatible source layer + Windows playback engine | Planned |
+| Local audio playback | File picker, MPV playback, play/pause, seek, software volume | Implemented in code; physical Windows audio validation pending |
+| Audio formats | MP3, AAC, FLAC, Opus, and MPV-supported formats | Supplied by the pinned MPV/FFmpeg runtime; sample-file matrix pending |
+| YouTube Music search and playback | Port source resolver + MPV streaming | Planned |
 | Spotify Import | Playlist import and persistent matching | Planned |
 | Local playlists and personal collection | Desktop filesystem/database storage | Planned |
 | Queue, history, shuffle, sleep timer | Desktop playback controller | Planned |
@@ -21,8 +22,8 @@ This is a tracking document, not a claim that these features already work on Win
 | Audio output / USB DAC | Windows device enumeration and output engine | Planned |
 | Google Cast | Evaluate a Windows-compatible sender integration | Needs assessment |
 | QR join | Webcam scan or manual invite-code fallback | Planned |
-| Windows installer | EXE and MSI | Packaging configured; validation pending |
+| Windows installer | EXE and MSI with MPV native runtime | Packaging validation in CI |
 
 ## Feature acceptance rule
 
-Mark a feature as complete only after the real behavior works, error states are handled, and an automated test or reproducible Windows validation is recorded.
+Mark a feature as complete only after the real behavior works, error states are handled, and an automated test or reproducible Windows validation is recorded. Compile success alone is not proof of audible playback on a physical device.

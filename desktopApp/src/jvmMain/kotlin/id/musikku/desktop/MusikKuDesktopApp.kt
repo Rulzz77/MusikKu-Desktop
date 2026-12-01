@@ -21,13 +21,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -36,13 +37,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +58,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.openani.mediamp.MediaStatus
+import org.openani.mediamp.isLoadingOrBuffering
+import org.openani.mediamp.isMediaLoaded
+import java.io.File
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 
 private val WindowInk = Color(0xFF090A0F)
 private val SidebarColor = Color(0xFF10121A)
@@ -87,6 +101,31 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
 fun MusikKuDesktopApp() {
     var selected by rememberSaveable { mutableStateOf(Destination.Home.name) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    val audioEngine = rememberDesktopAudioEngine()
+    val scope = rememberCoroutineScope()
+
+    val openLocalFile: () -> Unit = {
+        val file = chooseAudioFile()
+        if (file != null) {
+            currentFileName = file.nameWithoutExtension
+            playbackNotice = "Membuka ${file.name}..."
+            scope.launch {
+                try {
+                    audioEngine.openLocalFile(file)
+                    currentFileName = audioEngine.player.mediaProperties.value?.title
+                        ?.takeIf { it.isNotBlank() }
+                        ?: file.nameWithoutExtension
+                    playbackNotice = null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    playbackNotice = error.message ?: "Tidak dapat memutar file audio ini."
+                }
+            }
+        }
+    }
 
     val destination = Destination.valueOf(selected)
 
@@ -129,6 +168,7 @@ fun MusikKuDesktopApp() {
                             Destination.Home -> HomePage(
                                 onSearch = { selected = Destination.Search.name },
                                 onLibrary = { selected = Destination.Library.name },
+                                onOpenFile = openLocalFile,
                             )
                             Destination.Explore -> ExplorePage(onSearch = { selected = Destination.Search.name })
                             Destination.Search -> SearchPage(
@@ -140,7 +180,12 @@ fun MusikKuDesktopApp() {
                         }
                     }
 
-                    PlayerDock()
+                    PlayerDock(
+                        engine = audioEngine,
+                        fallbackTitle = currentFileName,
+                        notice = playbackNotice,
+                        onOpenFile = openLocalFile,
+                    )
                 }
             }
         }
@@ -292,6 +337,7 @@ private fun TopBar(
 private fun HomePage(
     onSearch: () -> Unit,
     onLibrary: () -> Unit,
+    onOpenFile: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -335,14 +381,28 @@ private fun HomePage(
                     fontSize = 12.sp,
                     lineHeight = 19.sp,
                 )
-                Button(
-                    onClick = onSearch,
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk),
-                    shape = RoundedCornerShape(13.dp),
-                ) {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Jelajahi musik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Button(
+                        onClick = onSearch,
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk),
+                        shape = RoundedCornerShape(13.dp),
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Jelajahi musik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = onOpenFile,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White.copy(alpha = 0.13f),
+                            contentColor = Color.White,
+                        ),
+                        shape = RoundedCornerShape(13.dp),
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Buka file lokal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             Box(
@@ -637,43 +697,153 @@ private fun SettingsGroup(
 }
 
 @Composable
-private fun PlayerDock() {
+private fun PlayerDock(
+    engine: DesktopAudioEngine,
+    fallbackTitle: String?,
+    notice: String?,
+    onOpenFile: () -> Unit,
+) {
+    val playerState by engine.player.state.collectAsState()
+    val currentPosition by engine.player.currentPositionMillis.collectAsState()
+    val mediaProperties by engine.player.mediaProperties.collectAsState()
+    val audioLevel = engine.audioLevel
+    var volume by remember(engine) { mutableStateOf(audioLevel?.volume?.value ?: 1f) }
+    var seekPreview by remember(engine) { mutableStateOf<Float?>(null) }
+
+    val duration = mediaProperties?.durationMillis
+    val progress = if (duration != null && duration > 0L) {
+        (currentPosition.toDouble() / duration.toDouble()).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val title = mediaProperties?.title?.takeIf { it.isNotBlank() }
+        ?: fallbackTitle
+        ?: "Belum ada lagu diputar"
+    val errorMessage = (playerState.mediaStatus as? MediaStatus.Error)?.error?.message
+    val subtitle = notice ?: errorMessage ?: when {
+        playerState.isLoadingOrBuffering -> "Menyiapkan audio..."
+        playerState.isPlaying -> "Sedang diputar"
+        playerState.mediaStatus == MediaStatus.Ended -> "Pemutaran selesai"
+        playerState.isMediaLoaded -> "Dijeda"
+        else -> "Buka file audio dari komputer"
+    }
+
     Surface(
         color = Color(0xFF0E1118),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
         shape = RoundedCornerShape(20.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(
-                modifier = Modifier.size(43.dp).clip(RoundedCornerShape(11.dp)).background(ElevatedSurface),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Default.MusicNote, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
+                Text(
+                    formatPlaybackTime(currentPosition),
+                    color = MutedText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Slider(
+                    value = seekPreview ?: progress,
+                    onValueChange = { seekPreview = it },
+                    onValueChangeFinished = {
+                        val requested = seekPreview
+                        val total = duration
+                        if (requested != null && total != null && playerState.isMediaLoaded) {
+                            engine.seekTo((requested * total.toFloat()).toLong())
+                        }
+                        seekPreview = null
+                    },
+                    enabled = playerState.isMediaLoaded && duration != null && duration > 0L,
+                    modifier = Modifier.weight(1f).height(20.dp),
+                )
+                Text(
+                    duration?.let(::formatPlaybackTime) ?: "--:--",
+                    color = MutedText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Belum ada lagu diputar", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text("Player Desktop · Menunggu mesin audio", color = MutedText, fontSize = 9.sp)
-            }
-            IconButton(onClick = {}, enabled = false) {
-                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = MutedText)
-            }
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(ElevatedSurface),
-                contentAlignment = Alignment.Center,
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Play", tint = MutedText, modifier = Modifier.size(21.dp))
-            }
-            IconButton(onClick = {}, enabled = false) {
-                Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = MutedText)
-            }
-            Spacer(Modifier.width(6.dp))
-            Surface(color = RaisedSurface, shape = CircleShape) {
-                Text("PLAYBACK SEGERA", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                Box(
+                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(ElevatedSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(20.dp))
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        title,
+                        color = PrimaryText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle,
+                        color = if (errorMessage != null || notice != null) AccentPink else MutedText,
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                IconButton(onClick = onOpenFile) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = "Buka file audio", tint = AccentLilac)
+                }
+                IconButton(onClick = { engine.togglePlayback() }, enabled = playerState.isMediaLoaded) {
+                    Icon(
+                        if (playerState.playWhenReady) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (playerState.playWhenReady) "Pause" else "Play",
+                        tint = if (playerState.isMediaLoaded) AccentPink else MutedText,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                if (audioLevel != null) {
+                    Icon(Icons.Default.VolumeUp, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
+                    Slider(
+                        value = volume.coerceIn(0f, audioLevel.maxVolume),
+                        onValueChange = {
+                            volume = it
+                            engine.setVolume(it)
+                        },
+                        valueRange = 0f..audioLevel.maxVolume,
+                        modifier = Modifier.width(94.dp),
+                    )
+                }
             }
         }
+    }
+}
+
+private fun chooseAudioFile(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Pilih file audio"
+        isAcceptAllFileFilterUsed = true
+        fileFilter = FileNameExtensionFilter(
+            "File audio",
+            "mp3", "flac", "wav", "aac", "m4a", "ogg", "opus",
+            "wma", "aiff", "aif", "ape", "alac", "ac3", "mka",
+        )
+    }
+
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+        chooser.selectedFile
+    } else {
+        null
     }
 }

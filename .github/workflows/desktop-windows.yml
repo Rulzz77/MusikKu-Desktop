@@ -2,9 +2,9 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/windows-audio-engine]
   pull_request:
-    branches: [main]
+    branches: [main, feature/desktop-app-shell]
   workflow_dispatch:
 
 permissions:
@@ -37,3 +37,28 @@ jobs:
 
       - name: Run Desktop tests
         run: gradle :desktopApp:jvmTest
+
+      - name: Package Windows installers
+        run: gradle :desktopApp:packageDistributionForCurrentOS
+
+      - name: Verify installer outputs
+        shell: pwsh
+        run: |
+          $packages = Get-ChildItem -Path "desktopApp/build/compose/binaries" -Recurse -File |
+            Where-Object { $_.Extension -in @(".msi", ".exe") }
+          if (-not $packages) {
+            throw "No Windows MSI/EXE installers were generated."
+          }
+          $packages | ForEach-Object {
+            Write-Host "$($_.Name) — $([math]::Round($_.Length / 1MB, 2)) MB"
+          }
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusikKu-Desktop-Windows-Installers
+          path: |
+            desktopApp/build/compose/binaries/**/*.msi
+            desktopApp/build/compose/binaries/**/*.exe
+          if-no-files-found: error
+          retention-days: 14
