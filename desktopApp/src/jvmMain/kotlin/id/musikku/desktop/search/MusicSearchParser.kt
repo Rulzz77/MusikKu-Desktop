@@ -163,7 +163,7 @@ internal object MusicSearchParser {
         return MusicSearchEntry.Track(
             videoId = videoId,
             title = title,
-            artist = artistFrom(parts, rowType),
+            artist = artistFrom(parts),
             thumbnailUrl = thumbnail.url,
             durationText = parts.firstOrNull { DURATION.matches(it) } ?: fixedDuration,
         )
