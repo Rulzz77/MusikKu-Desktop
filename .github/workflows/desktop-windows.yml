@@ -2,9 +2,9 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/windows-audio-engine]
   pull_request:
-    branches: [main]
+    branches: [main, feature/desktop-app-shell]
   workflow_dispatch:
 
 permissions:
@@ -37,3 +37,6 @@ jobs:
 
       - name: Run Desktop tests
         run: gradle :desktopApp:jvmTest
+
+      - name: Package Windows installers
+        run: gradle :desktopApp:packageDistributionForCurrentOS
