@@ -174,7 +174,7 @@ internal object YouTubeMusicSearchRepository {
     }
 
     private val CLIENT_VERSION_PATTERN =
-        Regex(""""INNERTUBE_CLIENT_VERSION"\\s*:\\s*"([^"]+)"""")
+        Regex(""""INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"""")
     private val VISITOR_DATA_PATTERN =
-        Regex(""""VISITOR_DATA"\\s*:\\s*"([^"]+)"""")
+        Regex(""""VISITOR_DATA"\s*:\s*"([^"]+)"""")
 }
