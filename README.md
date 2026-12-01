@@ -4,7 +4,7 @@ Aplikasi Windows Desktop mandiri untuk MusikKu. Repository ini sengaja dipisahka
 
 ## Status sekarang
 
-**Tahap 3 — fondasi audio Windows.** Aplikasi memiliki jendela Desktop, navigasi Home/Explore/Search/Library/Settings, pemilih file audio lokal, dan player dock yang terhubung ke backend MPV melalui MediaMP.
+**Tahap 5 — integrasi pencarian dan stream YouTube Music.** Aplikasi memiliki jendela Desktop, navigasi Home/Explore/Search/Library/Settings, pemutar file lokal, pencarian YouTube Music tanpa login, dan jalur resolusi stream audio langsung ke backend MPV.
 
 Player lokal menyediakan:
 - Membuka file audio dari komputer.
@@ -15,13 +15,14 @@ Player lokal menyediakan:
 
 Backend MPV Desktop mendukung banyak format audio termasuk MP3, AAC, FLAC, Opus, AC-3/E-AC-3 dan format lain yang tercantum di dokumentasi upstream. Hasil pemutaran masih perlu validasi suara pada perangkat Windows fisik.
 
-Pencarian YouTube Music, streaming dari sumber online MusikKu, Spotify Import, playlist persisten, queue, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
+Pencarian YouTube Music dan jalur stream langsung sudah diimplementasikan dalam kode. Validasi pemutaran stream nyata di Windows masih perlu dilakukan. Spotify Import, playlist persisten, queue, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
 
 ## Teknologi
 
 - Kotlin Multiplatform dengan target JVM untuk Windows Desktop
-- Compose Multiplatform 1.12.0
+- Compose Multiplatform 1.12.2
 - MediaMP 0.5.3 dengan backend MPV
+- InnerTubeX 0.13.0 untuk resolusi stream audio YouTube (GPL-3.0)
 - JDK 21 direkomendasikan
 - Gradle 8.11.1
 

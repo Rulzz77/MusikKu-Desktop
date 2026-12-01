@@ -71,6 +71,7 @@ import id.musikku.desktop.search.MusicBrowseType
 import id.musikku.desktop.search.MusicSearchEntry
 import id.musikku.desktop.search.MusicSearchFilter
 import id.musikku.desktop.search.YouTubeMusicSearchRepository
+import id.musikku.desktop.playback.YouTubeMusicStreamResolver
 import java.awt.Desktop
 import java.net.URI
 import java.io.File
@@ -110,7 +111,10 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
 @Composable
 fun MusikKuDesktopApp() {
     DisposableEffect(Unit) {
-        onDispose { YouTubeMusicSearchRepository.close() }
+        onDispose {
+            YouTubeMusicSearchRepository.close()
+            YouTubeMusicStreamResolver.close()
+        }
     }
 
     var selected by rememberSaveable { mutableStateOf(Destination.Home.name) }
@@ -188,6 +192,42 @@ fun MusikKuDesktopApp() {
                             Destination.Search -> SearchPage(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
+                                onPlayTrack = { track ->
+                                    currentFileName = track.title
+                                    playbackNotice = "Mengambil stream YouTube..."
+                                    scope.launch {
+                                        try {
+                                            var lastError: Exception? = null
+                                            for (attempt in 0..1) {
+                                                try {
+                                                    val stream = YouTubeMusicStreamResolver.resolve(track.videoId)
+                                                    audioEngine.openRemoteStream(stream.url, stream.headers)
+                                                    currentFileName = track.title
+                                                    playbackNotice = stream.bitrate
+                                                        ?.takeIf { it > 0 }
+                                                        ?.let { "YouTube Music · ${it / 1000} kbps" }
+                                                        ?: "YouTube Music"
+                                                    lastError = null
+                                                    break
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (error: Exception) {
+                                                    lastError = error
+                                                    YouTubeMusicStreamResolver.invalidate(track.videoId)
+                                                    if (attempt == 0) {
+                                                        playbackNotice = "Link stream ditolak. Mencoba link baru..."
+                                                    }
+                                                }
+                                            }
+                                            lastError?.let { throw it }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (error: Exception) {
+                                            playbackNotice = error.message
+                                                ?: "Lagu tidak dapat diputar dari YouTube Music."
+                                        }
+                                    }
+                                },
                             )
                             Destination.Library -> LibraryPage(onSearch = { selected = Destination.Search.name })
                             Destination.Settings -> SettingsPage()
@@ -573,6 +613,7 @@ private fun SourceCard(
 private fun SearchPage(
     query: String,
     onQueryChange: (String) -> Unit,
+    onPlayTrack: (MusicSearchEntry.Track) -> Unit,
 ) {
     var selectedFilterName by rememberSaveable { mutableStateOf(MusicSearchFilter.SONGS.name) }
     val selectedFilter = MusicSearchFilter.valueOf(selectedFilterName)
@@ -754,6 +795,7 @@ private fun SearchPage(
                         subtitle = listOf(entry.artist, entry.durationText).filterNotNull().joinToString(" • "),
                         type = "SONG",
                         icon = Icons.Default.MusicNote,
+                        onPlay = { onPlayTrack(entry) },
                         onOpen = { openResult("https://music.youtube.com/watch?v=${entry.videoId}") },
                     )
                     is MusicSearchEntry.Browse -> SearchResultRow(
@@ -818,6 +860,7 @@ private fun SearchResultRow(
     subtitle: String,
     type: String,
     icon: ImageVector,
+    onPlay: (() -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
     Surface(color = RaisedSurface, shape = RoundedCornerShape(16.dp)) {
@@ -850,8 +893,13 @@ private fun SearchResultRow(
                 )
                 Text(type, color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
+            if (onPlay != null) {
+                IconButton(onClick = onPlay) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = "Putar di MusikKu", tint = AccentPink)
+                }
+            }
             IconButton(onClick = onOpen) {
-                Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = AccentPink)
+                Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
             }
         }
     }
