@@ -1,11 +1,13 @@
 package id.musikku.desktop.backup
 
 import id.musikku.desktop.library.DesktopLibraryRepository
+import id.musikku.desktop.download.OfflineLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -124,6 +126,84 @@ class DesktopBackupRepositoryTest {
                 DesktopBackupRepository(libraryFile).restoreBackup(invalid)
             }
             assertEquals(original, repository.load())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backupAndRestoreIncludesOfflineAudioBytes() {
+        val directory = Files.createTempDirectory("musikku-backup-offline")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val manualFile = directory.resolve("data/spotify-manual-matches.json")
+            val offlineDirectory = directory.resolve("data/OfflineMusic")
+            DesktopLibraryRepository(libraryFile).save(emptyList())
+
+            val source = directory.resolve("original-song.flac")
+            val sourceBytes = byteArrayOf(11, 22, 33, 44, 55, 66)
+            Files.write(source, sourceBytes)
+            val offlineRepository = OfflineLibraryRepository(offlineDirectory)
+            val imported = offlineRepository.importFiles(listOf(source)).added.single()
+            Files.delete(source)
+
+            val backup = directory.resolve("full-backup.zip")
+            val backupRepository = DesktopBackupRepository(libraryFile, manualFile, offlineDirectory)
+            val created = backupRepository.createBackup(backup)
+
+            assertEquals(1, created.offlineTrackCount)
+            assertEquals(sourceBytes.size.toLong(), created.offlineBytes)
+            assertTrue(Files.size(backup) > sourceBytes.size)
+
+            assertTrue(offlineRepository.remove(imported.id))
+            assertTrue(offlineRepository.load().isEmpty())
+
+            val restored = backupRepository.restoreBackup(backup)
+            assertEquals(1, restored.offlineTrackCount)
+            assertEquals(sourceBytes.size.toLong(), restored.offlineBytes)
+            val restoredTrack = offlineRepository.load().single()
+            assertEquals(imported.id, restoredTrack.id)
+            assertEquals(sourceBytes.toList(), Files.readAllBytes(offlineRepository.fileFor(restoredTrack)).toList())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun legacyVersionOneBackupKeepsCurrentOfflineFiles() {
+        val directory = Files.createTempDirectory("musikku-backup-legacy")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val manualFile = directory.resolve("data/spotify-manual-matches.json")
+            val offlineDirectory = directory.resolve("data/OfflineMusic")
+            DesktopLibraryRepository(libraryFile).save(emptyList())
+
+            val source = directory.resolve("keep-me.mp3")
+            Files.write(source, byteArrayOf(3, 1, 4, 1, 5))
+            val offlineRepository = OfflineLibraryRepository(offlineDirectory)
+            val offlineTrack = offlineRepository.importFiles(listOf(source)).added.single()
+            val offlinePath = offlineRepository.fileFor(offlineTrack)
+
+            val libraryBytes = Files.readAllBytes(libraryFile)
+            val manualBytes = """{"schemaVersion":1,"matches":[]}""".toByteArray()
+            val manifest = """{"backupVersion":1,"createdAtEpochMillis":1,"checksums":{"library.json":"\${sha256(libraryBytes)}","spotify-manual-matches.json":"\${sha256(manualBytes)}"}}"""
+            val backup = directory.resolve("legacy-v1.zip")
+            ZipOutputStream(Files.newOutputStream(backup)).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(manifest.toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("library.json"))
+                zip.write(libraryBytes)
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("spotify-manual-matches.json"))
+                zip.write(manualBytes)
+                zip.closeEntry()
+            }
+
+            DesktopBackupRepository(libraryFile, manualFile, offlineDirectory).restoreBackup(backup)
+
+            assertEquals(offlineTrack, offlineRepository.load().single())
+            assertTrue(Files.exists(offlinePath))
         } finally {
             directory.toFile().deleteRecursively()
         }
