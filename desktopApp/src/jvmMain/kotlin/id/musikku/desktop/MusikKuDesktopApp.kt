@@ -310,7 +310,7 @@ private fun Sidebar(
                 ) {
                     Text("DESKTOP EDITION", color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     Text("Dibangun untuk layar yang lebih luas.", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    Text("Tahap 2 · App shell", color = MutedText, fontSize = 10.sp)
+                    Text("Tahap 5 · YouTube Music", color = MutedText, fontSize = 10.sp)
                 }
             }
         }
@@ -975,6 +975,27 @@ private fun SettingsPage() {
                 "Backup & restore" to "Cadangkan playlist dan preferensi",
                 "Download" to "Antrian dan pengelolaan file",
             ),
+        )
+        SettingsGroup(
+            title = "Lisensi & legal",
+            rows = listOf(
+                "Lisensi source code" to "Kode asli MusikKu Desktop menggunakan GNU GPL versi 3.0 saja (GPL-3.0-only).",
+                "Hak pengguna" to "Kamu boleh menjalankan, mempelajari, membagikan, dan memodifikasi aplikasi sesuai GPL-3.0.",
+                "Tanpa garansi" to "Aplikasi disediakan apa adanya, tanpa garansi sejauh diizinkan hukum.",
+            ),
+        )
+        Text(
+            "Buka salinan lisensi lengkap (LICENSE)",
+            color = AccentPink,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable {
+                runCatching {
+                    if (Desktop.isDesktopSupported()) {
+                        Desktop.getDesktop().browse(URI("https://github.com/Rulzz77/MusikKu-Desktop/blob/main/LICENSE"))
+                    }
+                }
+            },
         )
     }
 }

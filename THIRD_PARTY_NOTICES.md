@@ -1,34 +1,47 @@
 # Third-party notices
 
-## MediaMP
+## Lisensi source code MusikKu Desktop
 
-MusikKu Desktop uses MediaMP (Apache License 2.0) as its Compose Multiplatform playback API and MPV backend.
+Kode asli yang ditulis untuk repository ini dilisensikan di bawah **GNU General Public License v3.0 only (GPL-3.0-only)**. Salinan lengkap lisensi ada di [LICENSE](LICENSE). Pemberitahuan hak cipta ada di [COPYRIGHT.md](COPYRIGHT.md).
 
-- Project: https://github.com/open-ani/mediamp
-- License: https://www.apache.org/licenses/LICENSE-2.0
-
-## MPV native runtime
-
-The Windows x64 runtime is provided by `org.openani.mediamp:mediamp-mpv-runtime-windows-x64`. The upstream project identifies the bundled MPV runtime as LGPL-2.1-or-later (with the JNI wrapper under Apache-2.0).
-
-- MPV project: https://github.com/mpv-player/mpv
-- LGPL v2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
-- MediaMP runtime and licensing notes: https://github.com/open-ani/mediamp#license
-
-When distributing installers, retain the applicable notices and comply with the LGPL requirements for the native runtime, including the ability to replace the dynamically loaded library and access to the corresponding source or written offer where required. Review the exact contents and notices of the pinned runtime artifact before publishing a release.
-
-## Scope
-
-The Windows x64 native runtime is intentionally selected instead of MediaMP's all-platform MPV runtime aggregator. The aggregator includes a Linux runtime that the upstream project identifies as GPL-3.0; it is not needed by this Windows-only release target.
-
+Lisensi ini tidak mengubah lisensi komponen pihak ketiga yang tetap berada di bawah lisensinya masing-masing.
 
 ## YouTube Music stream extraction
 
-The Desktop YouTube Music playback path uses the following pinned dependencies:
+The Desktop YouTube Music playback path uses these GPL-3.0 components:
 
-- [InnerTubeX](https://github.com/MetrolistGroup/innertubex), version `v0.13.0`, licensed under GPL-3.0: https://github.com/MetrolistGroup/innertubex/blob/v0.13.0/LICENSE
-- [QuackJS](https://github.com/MetrolistGroup/quackjs), version `0.1.4`, used by InnerTubeX for player signature and throttling transforms and licensed under GPL-3.0: https://github.com/MetrolistGroup/quackjs/blob/v0.1.4/LICENSE
+- [InnerTubeX](https://github.com/MetrolistGroup/innertubex), version `v0.13.0`, GPL-3.0.
+  - Pinned source: https://github.com/MetrolistGroup/innertubex/tree/v0.13.0
+  - License: https://github.com/MetrolistGroup/innertubex/blob/v0.13.0/LICENSE
+- [QuackJS](https://github.com/MetrolistGroup/quackjs), version `0.1.4`, GPL-3.0.
+  - Pinned source: https://github.com/MetrolistGroup/quackjs/tree/0.1.4
+  - License: https://github.com/MetrolistGroup/quackjs/blob/0.1.4/LICENSE
 
 These dependencies are used for guest playback extraction. MusikKu Desktop does not provide them with a Google account cookie, session token, or OAuth credential.
 
-**Distribution impact:** InnerTubeX and QuackJS are GPL-3.0 components. Distributing a combined MusikKu Desktop executable that links these components requires a GPL-3.0-compliant source and notice distribution strategy for the combined work. Before publishing MSI/EXE installers, review the exact dependency graph, provide the corresponding source and required notices under the applicable GPL terms, and obtain legal review if needed. The current CI artifact is for development/testing, not a public release.
+## MediaMP and Windows MPV runtime
+
+- [MediaMP](https://github.com/open-ani/mediamp), version `0.5.3`, Apache-2.0. Source: https://github.com/open-ani/mediamp/tree/v0.5.3
+- The selected Windows x64 MPV runtime is built with MPV's `-Dgpl=false` configuration. The upstream MediaMP project identifies its Windows runtime as Apache-2.0 (JNI wrapper) plus LGPL-2.1-or-later (native libraries).
+- [MPV source](https://github.com/mpv-player/mpv/tree/41f6a645068483470267271e1d09966ca3b9f413), pinned commit `41f6a645068483470267271e1d09966ca3b9f413`.
+- [FFmpeg source](https://github.com/FFmpeg/FFmpeg/tree/449453a9713aa1af31a12e148fb0caba80ed02d7), pinned commit `449453a9713aa1af31a12e148fb0caba80ed02d7`.
+- [dav1d source](https://github.com/videolan/dav1d/tree/54706fc6bc0cdecab7e9593974a4039cc038fca7), pinned commit `54706fc6bc0cdecab7e9593974a4039cc038fca7`.
+
+MediaMP build scripts and the Windows dependency matrix are in its pinned source tree, especially [mediamp-mpv/dependency.md](https://github.com/open-ani/mediamp/blob/v0.5.3/mediamp-mpv/dependency.md) and [.gitmodules](https://github.com/open-ani/mediamp/blob/v0.5.3/.gitmodules). The Windows runtime also includes supporting MSYS2 UCRT64 libraries; their upstream project names and build integration are documented in that dependency matrix.
+
+## Other licenses
+
+- The MediaMP wrapper is Apache-2.0. A copy is in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt).
+- LGPL-2.1 text is in [licenses/LGPL-2.1.txt](licenses/LGPL-2.1.txt).
+- The project GPL-3.0-only text is in [LICENSE](LICENSE).
+
+## Corresponding source with releases
+
+Each Windows release workflow creates these source assets alongside the MSI and EXE installers:
+
+1. `MusikKu-Desktop-Source-<version>.zip`: exact source tree for the release commit.
+2. `MusikKu-Desktop-Third-Party-Sources-<version>.zip`: pinned upstream source snapshots for InnerTubeX, QuackJS, MediaMP, MPV, FFmpeg, and dav1d.
+
+The source archives are published on the same GitHub Release page as the installers, without charge. The included MPV/FFmpeg source snapshots, MediaMP build scripts, and dependency matrix provide the corresponding-source trail for the LGPL Windows media runtime. The Windows runtime libraries are dynamically loaded by MediaMP; users should retain the ability to replace those libraries as provided by the upstream runtime design.
+
+This notice is informational and does not replace the license texts. Review the pinned upstream files and release source assets when redistributing modified builds.

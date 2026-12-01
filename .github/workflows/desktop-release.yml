@@ -1,0 +1,154 @@
+name: Desktop Release (Windows)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/desktop-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: musikku-desktop-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish Windows pre-release
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: v0.1.0-beta.1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Verify Android/Desktop separation
+        shell: pwsh
+        run: ./scripts/check-separation.ps1
+
+      - name: Compile Desktop
+        run: gradle :desktopApp:compileKotlinJvm
+
+      - name: Run Desktop tests
+        run: gradle :desktopApp:jvmTest
+
+      - name: Package Windows installers
+        run: gradle :desktopApp:packageDistributionForCurrentOS
+
+      - name: Verify installers
+        id: installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $packages = @(Get-ChildItem -Path "desktopApp/build/compose/binaries" -Recurse -File |
+            Where-Object { $_.Extension -in @(".msi", ".exe") })
+          $msi = @($packages | Where-Object Extension -eq ".msi")
+          $exe = @($packages | Where-Object Extension -eq ".exe")
+          if ($msi.Count -ne 1 -or $exe.Count -ne 1) {
+            throw "Expected exactly one MSI and one EXE; found $($msi.Count) MSI and $($exe.Count) EXE."
+          }
+          $packages | ForEach-Object {
+            Write-Host "$($_.FullName) — $([math]::Round($_.Length / 1MB, 2)) MB"
+          }
+
+      - name: Prepare corresponding source archives
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $releaseDir = Join-Path $env:RUNNER_TEMP "musikku-release"
+          $thirdPartyDir = Join-Path $releaseDir "third-party"
+          New-Item -ItemType Directory -Force -Path $thirdPartyDir | Out-Null
+
+          $sources = @(
+            @{ Name = "InnerTubeX-v0.13.0.zip"; Url = "https://codeload.github.com/MetrolistGroup/innertubex/zip/refs/tags/v0.13.0" },
+            @{ Name = "QuackJS-0.1.4.zip"; Url = "https://codeload.github.com/MetrolistGroup/quackjs/zip/refs/tags/0.1.4" },
+            @{ Name = "MediaMP-v0.5.3.zip"; Url = "https://codeload.github.com/open-ani/mediamp/zip/refs/tags/v0.5.3" },
+            @{ Name = "MPV-41f6a645.zip"; Url = "https://codeload.github.com/mpv-player/mpv/zip/41f6a645068483470267271e1d09966ca3b9f413" },
+            @{ Name = "FFmpeg-449453a9.zip"; Url = "https://codeload.github.com/FFmpeg/FFmpeg/zip/449453a9713aa1af31a12e148fb0caba80ed02d7" },
+            @{ Name = "dav1d-54706fc6.zip"; Url = "https://codeload.github.com/videolan/dav1d/zip/54706fc6bc0cdecab7e9593974a4039cc038fca7" }
+          )
+
+          foreach ($source in $sources) {
+            $destination = Join-Path $thirdPartyDir $source.Name
+            Write-Host "Downloading $($source.Name)"
+            Invoke-WebRequest -Uri $source.Url -OutFile $destination
+            if ((Get-Item $destination).Length -lt 1024) {
+              throw "Source archive looks unexpectedly small: $($source.Name)"
+            }
+          }
+
+          @'
+          # Third-party corresponding source snapshots
+
+          This archive contains source snapshots for the pinned dependencies used by this release:
+          - InnerTubeX v0.13.0 (GPL-3.0)
+          - QuackJS 0.1.4 (GPL-3.0)
+          - MediaMP v0.5.3 (Apache-2.0 wrapper/build scripts)
+          - MPV commit 41f6a645068483470267271e1d09966ca3b9f413 (LGPL-2.1-or-later build, -Dgpl=false)
+          - FFmpeg commit 449453a9713aa1af31a12e148fb0caba80ed02d7
+          - dav1d commit 54706fc6bc0cdecab7e9593974a4039cc038fca7
+
+          MediaMP's v0.5.3 source archive contains its Windows native build scripts, dependency matrix, patches, and submodule pins. The MPV, FFmpeg, and dav1d submodule source snapshots are included separately here because GitHub's default source archive does not expand Git submodules.
+
+          See the release's THIRD_PARTY_NOTICES.md and the included upstream LICENSE files for each component's license and attribution.
+          '@ | Set-Content -Path (Join-Path $thirdPartyDir "SOURCE-BUNDLE-MANIFEST.md") -Encoding utf8
+
+          $thirdPartyArchive = Join-Path $releaseDir "MusikKu-Desktop-Third-Party-Sources-$env:RELEASE_TAG.zip"
+          Compress-Archive -Path (Join-Path $thirdPartyDir "*") -DestinationPath $thirdPartyArchive -CompressionLevel Optimal
+
+          $projectSourceArchive = Join-Path $releaseDir "MusikKu-Desktop-Source-$env:RELEASE_TAG.zip"
+          git archive --format=zip "--output=$projectSourceArchive" "$env:GITHUB_SHA"
+
+          "RELEASE_DIR=$releaseDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "THIRD_PARTY_ARCHIVE=$thirdPartyArchive" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PROJECT_SOURCE_ARCHIVE=$projectSourceArchive" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Publish GitHub pre-release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $packages = @(Get-ChildItem -Path "desktopApp/build/compose/binaries" -Recurse -File |
+            Where-Object { $_.Extension -in @(".msi", ".exe") })
+          $msi = $packages | Where-Object Extension -eq ".msi" | Select-Object -First 1
+          $exe = $packages | Where-Object Extension -eq ".exe" | Select-Object -First 1
+          $notes = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          @'
+          ## MusikKu Desktop v0.1.0-beta.1
+
+          **Windows x64 pre-release.** Includes the desktop app shell, local file playback, guest YouTube Music search, and a direct-stream playback path.
+
+          ### Downloads
+          - MSI: standard Windows installer
+          - EXE: Windows installer
+          - Source archives: release-matched application source and pinned third-party source snapshots
+
+          ### Before using
+          This is an early pre-release. The Windows build, local playback, and YouTube Music streaming still need real-device listening and compatibility testing. Some YouTube tracks may not resolve.
+
+          ### Open-source licenses
+          Original MusikKu Desktop source is licensed under GPL-3.0-only. Third-party components keep their own licenses. See `THIRD_PARTY_NOTICES.md`, `LICENSE`, and the corresponding-source ZIP assets included with this release.
+          '@ | Set-Content -Path $notes -Encoding utf8
+
+          $assets = @($msi.FullName, $exe.FullName, $env:PROJECT_SOURCE_ARCHIVE, $env:THIRD_PARTY_ARCHIVE)
+          $existing = gh release view "$env:RELEASE_TAG" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$env:RELEASE_TAG" @assets --clobber
+          } else {
+            gh release create "$env:RELEASE_TAG" @assets --target "$env:GITHUB_SHA" --title "MusikKu Desktop v0.1.0-beta.1" --notes-file $notes --prerelease
+          }
