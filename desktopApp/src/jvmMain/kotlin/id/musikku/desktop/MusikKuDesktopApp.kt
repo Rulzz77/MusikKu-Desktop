@@ -603,8 +603,8 @@ private fun SearchPage(
                 entries = if (append) {
                     (entries + page.entries).distinctBy { entry ->
                         when (entry) {
-                            is MusicSearchEntry.Track -> "track:\${entry.videoId}"
-                            is MusicSearchEntry.Browse -> "browse:\${entry.browseId}"
+                            is MusicSearchEntry.Track -> "track:${entry.videoId}"
+                            is MusicSearchEntry.Browse -> "browse:${entry.browseId}"
                         }
                     }
                 } else {
@@ -738,7 +738,7 @@ private fun SearchPage(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Hasil untuk “$searchedQuery”", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text("\${entries.size} hasil ditemukan", color = MutedText, fontSize = 10.sp)
+                    Text("${entries.size} hasil ditemukan", color = MutedText, fontSize = 10.sp)
                 }
                 Text("YOUTUBE MUSIC", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
@@ -754,7 +754,7 @@ private fun SearchPage(
                         subtitle = listOf(entry.artist, entry.durationText).filterNotNull().joinToString(" • "),
                         type = "SONG",
                         icon = Icons.Default.MusicNote,
-                        onOpen = { openResult("https://music.youtube.com/watch?v=\${entry.videoId}") },
+                        onOpen = { openResult("https://music.youtube.com/watch?v=${entry.videoId}") },
                     )
                     is MusicSearchEntry.Browse -> SearchResultRow(
                         title = entry.title,
@@ -766,7 +766,7 @@ private fun SearchPage(
                             MusicBrowseType.OTHER -> "MUSIC"
                         },
                         icon = Icons.Default.Album,
-                        onOpen = { openResult("https://music.youtube.com/browse/\${entry.browseId}") },
+                        onOpen = { openResult("https://music.youtube.com/browse/${entry.browseId}") },
                     )
                 }
             }
