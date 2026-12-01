@@ -28,6 +28,10 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Verify Android/Desktop separation
+        shell: pwsh
+        run: ./scripts/check-separation.ps1
+
       - name: Compile Desktop
         run: gradle :desktopApp:compileKotlinJvm
 

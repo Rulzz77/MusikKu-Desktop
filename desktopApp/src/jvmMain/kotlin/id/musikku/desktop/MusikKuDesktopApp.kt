@@ -1,6 +1,7 @@
 package id.musikku.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +14,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -34,147 +45,590 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF111116)
-private val Panel = Color(0xFF191920)
-private val PanelRaised = Color(0xFF22222B)
-private val TextPrimary = Color(0xFFF4F1F7)
-private val TextSecondary = Color(0xFFA6A2AF)
-private val Accent = Color(0xFFE6C7F0)
+private val WindowInk = Color(0xFF090A0F)
+private val SidebarColor = Color(0xFF10121A)
+private val MainSurface = Color(0xFF12151E)
+private val RaisedSurface = Color(0xFF1A1E29)
+private val ElevatedSurface = Color(0xFF222735)
+private val PrimaryText = Color(0xFFF6F2F7)
+private val MutedText = Color(0xFFA5A6B3)
+private val AccentPink = Color(0xFFF0B8D2)
+private val AccentLilac = Color(0xFFCDBBEE)
 
 private val MusikKuColors = darkColorScheme(
-    primary = Accent,
-    onPrimary = Ink,
-    secondary = Color(0xFFCDB6E8),
-    background = Ink,
-    onBackground = TextPrimary,
-    surface = Panel,
-    onSurface = TextPrimary,
-    surfaceVariant = PanelRaised,
-    onSurfaceVariant = TextSecondary,
+    primary = AccentPink,
+    onPrimary = WindowInk,
+    secondary = AccentLilac,
+    background = WindowInk,
+    onBackground = PrimaryText,
+    surface = MainSurface,
+    onSurface = PrimaryText,
+    surfaceVariant = ElevatedSurface,
+    onSurfaceVariant = MutedText,
 )
 
-private enum class Destination(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Default.Home),
-    Explore("Explore", Icons.Default.Explore),
-    Search("Search", Icons.Default.Search),
-    Library("Library", Icons.Default.Album),
-    Settings("Settings", Icons.Default.Settings),
+private enum class Destination(val label: String, val icon: ImageVector, val eyebrow: String) {
+    Home("Home", Icons.Default.Home, "OVERVIEW"),
+    Explore("Explore", Icons.Default.Explore, "DISCOVER"),
+    Search("Search", Icons.Default.Search, "FIND YOUR SOUND"),
+    Library("Library", Icons.Default.Album, "YOUR COLLECTION"),
+    Settings("Settings", Icons.Default.Settings, "PREFERENCES"),
 }
 
 @Composable
 fun MusikKuDesktopApp() {
     var selected by rememberSaveable { mutableStateOf(Destination.Home.name) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    val destination = Destination.valueOf(selected)
 
     MaterialTheme(colorScheme = MusikKuColors) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Ink)
-                .padding(14.dp),
+                .background(WindowInk)
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(
-                modifier = Modifier
-                    .width(232.dp)
-                    .fillMaxHeight(),
-                color = Panel,
-                shape = RoundedCornerShape(24.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 22.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .background(Accent, RoundedCornerShape(13.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MusicNote,
-                                contentDescription = null,
-                                tint = Ink,
-                                modifier = Modifier.size(21.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(11.dp))
-                        Column {
-                            Text("MusikKu", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text("DESKTOP", color = TextSecondary, fontSize = 10.sp, letterSpacing = 2.sp)
-                        }
-                    }
-
-                    Spacer(Modifier.height(34.dp))
-                    Text(
-                        "MENU",
-                        color = TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.6.sp,
-                        modifier = Modifier.padding(start = 12.dp, bottom = 10.dp),
-                    )
-
-                    Destination.entries.forEach { destination ->
-                        NavigationDrawerItem(
-                            selected = selected == destination.name,
-                            onClick = { selected = destination.name },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(destination.label) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.weight(1f))
-                    Surface(
-                        color = PanelRaised,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Versi Desktop", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Tahap 1 · Fondasi aplikasi", color = TextSecondary, fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.width(14.dp))
+            Sidebar(
+                selected = destination,
+                onSelect = { selected = it.name },
+                modifier = Modifier.width(224.dp).fillMaxHeight(),
+            )
 
             Surface(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                color = Panel,
-                shape = RoundedCornerShape(24.dp),
+                color = MainSurface,
+                shape = RoundedCornerShape(26.dp),
             ) {
-                Column(Modifier.fillMaxSize().padding(34.dp)) {
-                    Text("MUSIKKU / ${selected.uppercase()}", color = TextSecondary, fontSize = 11.sp, letterSpacing = 1.5.sp)
-                    Spacer(Modifier.height(28.dp))
-                    DestinationContent(Destination.valueOf(selected))
-                    Spacer(Modifier.weight(1f))
-                    Surface(
-                        color = PanelRaised,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                Column(Modifier.fillMaxSize()) {
+                    TopBar(
+                        destination = destination,
+                        query = searchQuery,
+                        onQueryChange = {
+                            searchQuery = it
+                            selected = Destination.Search.name
+                        },
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 30.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 15.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Belum ada lagu diputar", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("Mesin playback PC akan dibuat pada tahap berikutnya.", color = TextSecondary, fontSize = 11.sp)
-                            }
-                            Text("PLAYER", color = Accent, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                        when (destination) {
+                            Destination.Home -> HomePage(
+                                onSearch = { selected = Destination.Search.name },
+                                onLibrary = { selected = Destination.Library.name },
+                            )
+                            Destination.Explore -> ExplorePage(onSearch = { selected = Destination.Search.name })
+                            Destination.Search -> SearchPage(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                            )
+                            Destination.Library -> LibraryPage(onSearch = { selected = Destination.Search.name })
+                            Destination.Settings -> SettingsPage()
                         }
+                    }
+
+                    PlayerDock()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Sidebar(
+    selected: Destination,
+    onSelect: (Destination) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = SidebarColor,
+        shape = RoundedCornerShape(26.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 22.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(Brush.linearGradient(listOf(AccentPink, AccentLilac))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = WindowInk, modifier = Modifier.size(23.dp))
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("MusikKu", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = PrimaryText)
+                    Text("DESKTOP", color = MutedText, fontSize = 9.sp, letterSpacing = 2.2.sp)
+                }
+            }
+
+            Spacer(Modifier.height(38.dp))
+            Text(
+                "WORKSPACE",
+                color = MutedText,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.8.sp,
+                modifier = Modifier.padding(start = 11.dp, bottom = 11.dp),
+            )
+
+            Destination.entries.forEach { item ->
+                SidebarItem(
+                    destination = item,
+                    selected = selected == item,
+                    onClick = { onSelect(item) },
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+            Surface(
+                color = RaisedSurface,
+                shape = RoundedCornerShape(19.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Text("DESKTOP EDITION", color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text("Dibangun untuk layar yang lebih luas.", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("Tahap 2 · App shell", color = MutedText, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SidebarItem(
+    destination: Destination,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val container = if (selected) Color(0xFF322633) else Color.Transparent
+    val content = if (selected) AccentPink else MutedText
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(destination.icon, contentDescription = null, tint = content, modifier = Modifier.size(19.dp))
+        Text(
+            destination.label,
+            color = if (selected) PrimaryText else MutedText,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        if (selected) {
+            Box(Modifier.size(5.dp).clip(CircleShape).background(AccentPink))
+        }
+    }
+}
+
+@Composable
+private fun TopBar(
+    destination: Destination,
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(destination.eyebrow, color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+            Text(destination.label, color = PrimaryText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.weight(1f))
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.width(340.dp),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = PrimaryText, fontSize = 12.sp),
+            placeholder = { Text("Cari lagu, album, atau artis...", color = MutedText, fontSize = 12.sp) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp)) },
+            shape = RoundedCornerShape(15.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = RaisedSurface,
+                unfocusedContainerColor = RaisedSurface,
+                focusedBorderColor = AccentPink.copy(alpha = 0.55f),
+                unfocusedBorderColor = Color.Transparent,
+                cursorColor = AccentPink,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun HomePage(
+    onSearch: () -> Unit,
+    onLibrary: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF55384F), Color(0xFF302B49), Color(0xFF20283A)),
+                    ),
+                )
+                .padding(horizontal = 34.dp, vertical = 32.dp),
+        ) {
+            Column(
+                modifier = Modifier.width(560.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
+                Surface(color = Color.White.copy(alpha = 0.12f), shape = CircleShape) {
+                    Text(
+                        "YOUR MUSIC, YOUR SPACE",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        color = Color(0xFFFFDDEB),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                    )
+                }
+                Text(
+                    "Semua musikmu.\nSatu tempat.",
+                    color = Color.White,
+                    fontSize = 35.sp,
+                    lineHeight = 41.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "MusikKu sedang disiapkan untuk pengalaman Desktop. Kita mulai dengan ruang yang rapi untuk mencari, menyimpan, dan menikmati musik.",
+                    color = Color.White.copy(alpha = 0.76f),
+                    fontSize = 12.sp,
+                    lineHeight = 19.sp,
+                )
+                Button(
+                    onClick = onSearch,
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk),
+                    shape = RoundedCornerShape(13.dp),
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Jelajahi musik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 26.dp)
+                    .size(174.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(AccentPink.copy(alpha = 0.38f), AccentLilac.copy(alpha = 0.12f), Color.Transparent),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White.copy(alpha = 0.76f), modifier = Modifier.size(76.dp))
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("RUANG MUSIKMU", color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("Mulai dari sini", color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            FeatureCard(
+                title = "Koleksi pribadi",
+                description = "Playlist dan lagu favoritmu akan tersimpan di perangkat ini.",
+                icon = Icons.Default.Album,
+                action = "Buka Library",
+                onClick = onLibrary,
+                modifier = Modifier.weight(1f),
+            )
+            FeatureCard(
+                title = "Temukan musik",
+                description = "Cari lagu, album, dan artis dari sumber musik yang akan dihubungkan.",
+                icon = Icons.Default.Search,
+                action = "Mulai mencari",
+                onClick = onSearch,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Text("YANG SEDANG DISIAPKAN", color = MutedText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SmallStatusCard("Lyrics & translation", "Pengalaman lirik", Modifier.weight(1f))
+            SmallStatusCard("Canvas & artwork", "Visual yang hidup", Modifier.weight(1f))
+            SmallStatusCard("Queue & AutoMix", "Kontrol pemutaran", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun FeatureCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    action: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = RaisedSurface,
+        shape = RoundedCornerShape(21.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(19.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF342B3B)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = AccentPink, modifier = Modifier.size(19.dp))
+            }
+            Text(title, color = PrimaryText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 17.sp, minLines = 2)
+            Text(
+                action + "  →",
+                color = AccentPink,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmallStatusCard(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier = modifier, color = RaisedSurface, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+            Text(subtitle, color = MutedText, fontSize = 10.sp)
+            Text("DALAM RENCANA", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+    }
+}
+
+@Composable
+private fun ExplorePage(onSearch: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Text("Jelajahi sumber musik", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Halaman ini akan menjadi tempat menemukan rilisan, artis, dan playlist. Integrasi katalog belum diaktifkan.", color = MutedText, fontSize = 12.sp, lineHeight = 19.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            SourceCard("YouTube Music", "Pencarian dan pemutaran musik", Modifier.weight(1f))
+            SourceCard("Spotify Import", "Impor playlist ke koleksi lokal", Modifier.weight(1f))
+        }
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(21.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Sudah tahu lagu yang dicari?", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("Buka pencarian untuk menyiapkan alur pencarian Desktop.", color = MutedText, fontSize = 11.sp)
+                }
+                Button(onClick = onSearch, colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk)) {
+                    Text("Buka Search", fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceCard(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier = modifier, color = RaisedSurface, shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentPink, modifier = Modifier.size(25.dp))
+            Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 17.sp)
+            Text("INTEGRASI MENYUSUL", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        }
+    }
+}
+
+@Composable
+private fun SearchPage(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Apa yang ingin kamu dengarkan?", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Nama lagu, album, atau artis...", color = MutedText, fontSize = 12.sp) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
+            shape = RoundedCornerShape(15.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = RaisedSurface,
+                unfocusedContainerColor = RaisedSurface,
+                focusedBorderColor = AccentPink.copy(alpha = 0.55f),
+                unfocusedBorderColor = Color.Transparent,
+                cursorColor = AccentPink,
+            ),
+        )
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(20.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Icon(Icons.Default.Search, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(30.dp))
+                Text(
+                    if (query.isBlank()) "Pencarian siap disambungkan" else "Mesin pencarian belum aktif",
+                    color = PrimaryText,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                )
+                Text(
+                    if (query.isBlank()) "Ketik kata kunci di atas. Pada tahap berikutnya, hasil lagu, artis, dan album akan muncul di sini."
+                    else "Kata kunci “$query” sudah tersimpan di kolom pencarian. Penyedia musik dan mesin pencarian akan dihubungkan pada tahap integrasi.",
+                    color = MutedText,
+                    fontSize = 11.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryPage(onSearch: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Perpustakaan musikmu", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                Text("Koleksi Desktop akan disimpan secara lokal di komputer ini.", color = MutedText, fontSize = 11.sp)
+            }
+            Surface(color = RaisedSurface, shape = CircleShape) {
+                Text("LOCAL LIBRARY", color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+        }
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(22.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 42.dp, horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF342B3B)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Album, contentDescription = null, tint = AccentPink, modifier = Modifier.size(28.dp))
+                }
+                Text("Koleksimu masih kosong", color = PrimaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Playlist dan lagu yang kamu simpan akan muncul di sini setelah penyimpanan lokal diaktifkan.", color = MutedText, fontSize = 11.sp, lineHeight = 18.sp)
+                Button(onClick = onSearch, colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk)) {
+                    Text("Temukan musik", fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage() {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Atur pengalaman Desktop", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Pengaturan akan disimpan secara terpisah dari aplikasi Android.", color = MutedText, fontSize = 11.sp)
+        SettingsGroup(
+            title = "Tampilan",
+            rows = listOf(
+                "Tema aplikasi" to "Dark theme dengan aksen pink dan lilac",
+                "Bahasa" to "Indonesia dan English",
+                "Animasi" to "Preferensi animasi dan pengurangan gerakan",
+            ),
+        )
+        SettingsGroup(
+            title = "Pemutaran",
+            rows = listOf(
+                "Kualitas audio" to "Pengaturan kualitas stream",
+                "Crossfade & AutoMix" to "Transisi dan pencampuran lagu",
+                "Perangkat audio" to "Speaker, headphone, dan USB DAC",
+            ),
+        )
+        SettingsGroup(
+            title = "Data & penyimpanan",
+            rows = listOf(
+                "Lokasi musik" to "Folder lokal dan koleksi offline",
+                "Backup & restore" to "Cadangkan playlist dan preferensi",
+                "Download" to "Antrian dan pengelolaan file",
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SettingsGroup(
+    title: String,
+    rows: List<Pair<String, String>>,
+) {
+    Surface(color = RaisedSurface, shape = RoundedCornerShape(19.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Text(title, color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            rows.forEachIndexed { index, item ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(item.first, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text(item.second, color = MutedText, fontSize = 10.sp)
+                    if (index != rows.lastIndex) {
+                        Spacer(Modifier.height(3.dp))
                     }
                 }
             }
@@ -183,30 +637,42 @@ fun MusikKuDesktopApp() {
 }
 
 @Composable
-private fun DestinationContent(destination: Destination) {
-    val (eyebrow, title, description) = when (destination) {
-        Destination.Home -> Triple("SELAMAT DATANG", "MusikKu di Windows", "Fondasi aplikasi Desktop sudah disiapkan. Berikutnya kita porting fitur musik secara bertahap.")
-        Destination.Explore -> Triple("JELAJAHI", "Explore", "Halaman Explore akan dihubungkan ke layanan katalog musik pada tahap porting data.")
-        Destination.Search -> Triple("TEMUKAN MUSIK", "Search", "Pencarian lagu, album, dan artis akan diaktifkan setelah mesin sumber musik siap.")
-        Destination.Library -> Triple("KOLEKSI KAMU", "Library", "Playlist dan koleksi lokal akan menggunakan penyimpanan khusus Desktop.")
-        Destination.Settings -> Triple("PREFERENSI", "Settings", "Pengaturan Desktop akan disimpan terpisah dari pengaturan aplikasi Android.")
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(eyebrow, color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.7.sp)
-        Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 34.sp)
-        Text(description, color = TextSecondary, fontSize = 15.sp, lineHeight = 23.sp)
-        Spacer(Modifier.height(8.dp))
-        Surface(color = PanelRaised, shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Status pengerjaan", color = TextSecondary, fontSize = 12.sp)
-                Text("Tahap 1 dari beberapa tahap", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                Text(
-                    "Ini baru kerangka UI. Belum ada pemutaran musik, login, download, atau sinkronisasi yang diklaim aktif.",
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 19.sp,
-                )
+private fun PlayerDock() {
+    Surface(
+        color = Color(0xFF0E1118),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(43.dp).clip(RoundedCornerShape(11.dp)).background(ElevatedSurface),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Belum ada lagu diputar", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Player Desktop · Menunggu mesin audio", color = MutedText, fontSize = 9.sp)
+            }
+            IconButton(onClick = {}, enabled = false) {
+                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = MutedText)
+            }
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(ElevatedSurface),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "Play", tint = MutedText, modifier = Modifier.size(21.dp))
+            }
+            IconButton(onClick = {}, enabled = false) {
+                Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = MutedText)
+            }
+            Spacer(Modifier.width(6.dp))
+            Surface(color = RaisedSurface, shape = CircleShape) {
+                Text("PLAYBACK SEGERA", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
             }
         }
     }
