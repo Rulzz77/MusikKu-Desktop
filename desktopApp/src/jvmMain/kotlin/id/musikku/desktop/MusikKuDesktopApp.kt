@@ -25,12 +25,15 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +44,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,6 +67,12 @@ import kotlinx.coroutines.launch
 import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.isLoadingOrBuffering
 import org.openani.mediamp.isMediaLoaded
+import id.musikku.desktop.search.MusicBrowseType
+import id.musikku.desktop.search.MusicSearchEntry
+import id.musikku.desktop.search.MusicSearchFilter
+import id.musikku.desktop.search.YouTubeMusicSearchRepository
+import java.awt.Desktop
+import java.net.URI
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -99,6 +109,10 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
 
 @Composable
 fun MusikKuDesktopApp() {
+    DisposableEffect(Unit) {
+        onDispose { YouTubeMusicSearchRepository.close() }
+    }
+
     var selected by rememberSaveable { mutableStateOf(Destination.Home.name) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -560,51 +574,293 @@ private fun SearchPage(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
+    var selectedFilterName by rememberSaveable { mutableStateOf(MusicSearchFilter.SONGS.name) }
+    val selectedFilter = MusicSearchFilter.valueOf(selectedFilterName)
+    var entries by remember { mutableStateOf<List<MusicSearchEntry>>(emptyList()) }
+    var continuation by remember { mutableStateOf<String?>(null) }
+    var searchedQuery by rememberSaveable { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun search(filter: MusicSearchFilter, append: Boolean = false) {
+        val term = if (append) searchedQuery else query.trim()
+        if (term.isBlank()) {
+            errorMessage = "Masukkan judul lagu atau nama artis terlebih dahulu."
+            return
+        }
+        if (append && continuation.isNullOrBlank()) return
+
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                val page = if (append) {
+                    YouTubeMusicSearchRepository.nextPage(continuation.orEmpty(), filter)
+                } else {
+                    YouTubeMusicSearchRepository.search(term, filter)
+                }
+                entries = if (append) {
+                    (entries + page.entries).distinctBy { entry ->
+                        when (entry) {
+                            is MusicSearchEntry.Track -> "track:\${entry.videoId}"
+                            is MusicSearchEntry.Browse -> "browse:\${entry.browseId}"
+                        }
+                    }
+                } else {
+                    page.entries
+                }
+                continuation = page.continuation
+                searchedQuery = term
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errorMessage = error.message ?: "Pencarian YouTube Music gagal."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun openResult(url: String) {
+        val failure = openExternalUrl(url)
+        if (failure != null) errorMessage = failure
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Apa yang ingin kamu dengarkan?", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 25.sp)
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Nama lagu, album, atau artis...", color = MutedText, fontSize = 12.sp) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
-            shape = RoundedCornerShape(15.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = RaisedSurface,
-                unfocusedContainerColor = RaisedSurface,
-                focusedBorderColor = AccentPink.copy(alpha = 0.55f),
-                unfocusedBorderColor = Color.Transparent,
-                cursorColor = AccentPink,
-            ),
-        )
-        Surface(color = RaisedSurface, shape = RoundedCornerShape(20.dp)) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Icon(Icons.Default.Search, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(30.dp))
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Temukan musik", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                Text("Cari lagu, album, artis, dan playlist dari YouTube Music.", color = MutedText, fontSize = 11.sp)
+            }
+            Surface(color = Color(0xFF24332F), shape = CircleShape) {
                 Text(
-                    if (query.isBlank()) "Pencarian siap disambungkan" else "Mesin pencarian belum aktif",
+                    "GUEST · TANPA LOGIN",
+                    color = Color(0xFF9FE0C8),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { Text("Nama lagu, album, atau artis...", color = MutedText, fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
+                shape = RoundedCornerShape(15.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = RaisedSurface,
+                    unfocusedContainerColor = RaisedSurface,
+                    focusedBorderColor = AccentPink.copy(alpha = 0.55f),
+                    unfocusedBorderColor = Color.Transparent,
+                    cursorColor = AccentPink,
+                ),
+            )
+            Button(
+                onClick = { search(selectedFilter) },
+                enabled = !isLoading,
+                colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk),
+                shape = RoundedCornerShape(13.dp),
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(15.dp),
+                        color = WindowInk,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("Cari", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            MusicSearchFilter.entries.forEach { filter ->
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilterName = filter.name },
+                    label = {
+                        Text(
+                            when (filter) {
+                                MusicSearchFilter.ALL -> "All"
+                                MusicSearchFilter.SONGS -> "Songs"
+                                MusicSearchFilter.ALBUMS -> "Albums"
+                                MusicSearchFilter.ARTISTS -> "Artists"
+                                MusicSearchFilter.PLAYLISTS -> "Playlists"
+                            },
+                            fontSize = 10.sp,
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+        }
+
+        if (errorMessage != null) {
+            Surface(color = Color(0xFF3A252D), shape = RoundedCornerShape(14.dp)) {
+                Text(
+                    errorMessage.orEmpty(),
+                    color = Color(0xFFFFC5D0),
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                )
+            }
+        }
+
+        if (searchedQuery.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Hasil untuk “$searchedQuery”", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text("\${entries.size} hasil ditemukan", color = MutedText, fontSize = 10.sp)
+                }
+                Text("YOUTUBE MUSIC", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            }
+
+            if (entries.isEmpty() && !isLoading && errorMessage == null) {
+                EmptySearchState()
+            }
+
+            entries.forEach { entry ->
+                when (entry) {
+                    is MusicSearchEntry.Track -> SearchResultRow(
+                        title = entry.title,
+                        subtitle = listOf(entry.artist, entry.durationText).filterNotNull().joinToString(" • "),
+                        type = "SONG",
+                        icon = Icons.Default.MusicNote,
+                        onOpen = { openResult("https://music.youtube.com/watch?v=\${entry.videoId}") },
+                    )
+                    is MusicSearchEntry.Browse -> SearchResultRow(
+                        title = entry.title,
+                        subtitle = entry.subtitle,
+                        type = when (entry.type) {
+                            MusicBrowseType.ALBUM -> "ALBUM"
+                            MusicBrowseType.ARTIST -> "ARTIST"
+                            MusicBrowseType.PLAYLIST -> "PLAYLIST"
+                            MusicBrowseType.OTHER -> "MUSIC"
+                        },
+                        icon = Icons.Default.Album,
+                        onOpen = { openResult("https://music.youtube.com/browse/\${entry.browseId}") },
+                    )
+                }
+            }
+
+            if (continuation != null) {
+                Button(
+                    onClick = { search(selectedFilter, append = true) },
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaisedSurface, contentColor = PrimaryText),
+                    shape = RoundedCornerShape(13.dp),
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), color = AccentPink, strokeWidth = 2.dp)
+                    } else {
+                        Text("Muat lagi", fontSize = 11.sp)
+                    }
+                }
+            }
+        } else {
+            EmptySearchState()
+        }
+    }
+}
+
+@Composable
+private fun EmptySearchState() {
+    Surface(color = RaisedSurface, shape = RoundedCornerShape(20.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Icon(Icons.Default.Search, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(30.dp))
+            Text("Siap mencari musik", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(
+                "Masukkan kata kunci lalu tekan Cari. Hasil lagu hanya menampilkan audio musik, bukan video atau episode podcast.",
+                color = MutedText,
+                fontSize = 11.sp,
+                lineHeight = 18.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchResultRow(
+    title: String,
+    subtitle: String,
+    type: String,
+    icon: ImageVector,
+    onOpen: () -> Unit,
+) {
+    Surface(color = RaisedSurface, shape = RoundedCornerShape(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF342B3B)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = AccentPink, modifier = Modifier.size(22.dp))
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    title,
                     color = PrimaryText,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (query.isBlank()) "Ketik kata kunci di atas. Pada tahap berikutnya, hasil lagu, artis, dan album akan muncul di sini."
-                    else "Kata kunci “$query” sudah tersimpan di kolom pencarian. Penyedia musik dan mesin pencarian akan dihubungkan pada tahap integrasi.",
+                    subtitle.ifBlank { "YouTube Music" },
                     color = MutedText,
-                    fontSize = 11.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(type, color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+            IconButton(onClick = onOpen) {
+                Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = AccentPink)
             }
         }
     }
 }
+
+private fun openExternalUrl(url: String): String? = runCatching {
+    check(Desktop.isDesktopSupported()) { "Browser eksternal tidak tersedia di komputer ini." }
+    Desktop.getDesktop().browse(URI(url))
+}.exceptionOrNull()?.message
 
 @Composable
 private fun LibraryPage(onSearch: () -> Unit) {
