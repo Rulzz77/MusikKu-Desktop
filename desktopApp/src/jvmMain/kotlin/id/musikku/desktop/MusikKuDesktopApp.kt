@@ -339,22 +339,6 @@ fun MusikKuDesktopApp() {
             }
     }
 
-    fun playOfflineAudio(track: OfflineTrack) {
-        runCatching {
-            offlineRepository.fileFor(track).toFile().toPlaybackQueueItem().copy(
-                title = track.title,
-                artist = track.artist,
-                durationText = null,
-            )
-        }.onSuccess { item ->
-            val selectedTrack = queueController.play(item)
-            refreshQueue()
-            playQueueItem(selectedTrack)
-        }.onFailure { failure ->
-            offlineNotice = failure.message ?: "File offline tidak dapat diputar."
-        }
-    }
-
     fun createPlaylist(name: String, firstTrack: MusicSearchEntry.Track?): String? {
         val cleanName = name.trim()
         if (cleanName.isBlank()) return "Masukkan nama playlist."
@@ -465,6 +449,22 @@ fun MusikKuDesktopApp() {
                     }
                 }
             }
+        }
+    }
+
+    fun playOfflineAudio(track: OfflineTrack) {
+        runCatching {
+            offlineRepository.fileFor(track).toFile().toPlaybackQueueItem().copy(
+                title = track.title,
+                artist = track.artist,
+                durationText = null,
+            )
+        }.onSuccess { item ->
+            val selectedTrack = queueController.play(item)
+            refreshQueue()
+            playQueueItem(selectedTrack)
+        }.onFailure { failure ->
+            offlineNotice = failure.message ?: "File offline tidak dapat diputar."
         }
     }
 
