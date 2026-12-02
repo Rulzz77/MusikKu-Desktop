@@ -272,6 +272,13 @@ private val prefixTranslations = listOf(
 );
 
 private val indonesianText = mapOf(
+    "DESKTOP EDITION" to "EDISI DESKTOP",
+    "WORKSPACE" to "RUANG KERJA",
+    "YOUR MUSIC, YOUR SPACE" to "MUSIKMU, RUANGMU",
+    "Lyrics & translation" to "Lirik & terjemahan",
+    "Canvas & artwork" to "Canvas & visual",
+    "Queue & AutoMix" to "Antrian & AutoMix",
+    "Download" to "Unduhan",
     "Home" to "Beranda",
     "Explore" to "Jelajahi",
     "Search" to "Cari",
