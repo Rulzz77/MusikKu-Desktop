@@ -211,6 +211,26 @@ private val englishText = mapOf(
     "Tutup" to "Close",
     "Pulihkan backup?" to "Restore backup?",
     "Pulihkan data" to "Restore data",
+    "Pengaturan berhasil disimpan." to "Settings saved.",
+    "Playlist sudah tidak tersedia." to "This playlist is no longer available.",
+    "File lokal" to "Local file",
+    "File yang dipilih sudah ada atau tidak dapat dibaca." to "The selected file already exists or cannot be read.",
+    "Masukkan nama playlist." to "Enter a playlist name.",
+    "Nama playlist tersebut sudah digunakan." to "That playlist name is already in use.",
+    "Tidak ada lagu cocok yang dapat disimpan." to "There are no matched tracks to save.",
+    "Tidak ada lagu dengan ID YouTube Music yang valid." to "There are no tracks with valid YouTube Music IDs.",
+    "Link stream ditolak. Mencoba link baru..." to "The stream link was rejected. Trying a new link...",
+    "Lagu tidak dapat diputar dari YouTube Music." to "This YouTube Music track could not be played.",
+    "Tidak dapat memutar file audio ini." to "This audio file could not be played.",
+    "File offline tidak dapat diputar." to "The offline file could not be played.",
+    "Belum ada lagu sebelumnya di riwayat." to "There is no previous track in history.",
+    "Tidak ada lagu berikutnya di antrian." to "There is no next track in the queue.",
+    "Sleep timer selesai. Pemutaran dihentikan." to "Sleep timer finished. Playback has stopped.",
+    "Sleep timer selesai setelah lagu berakhir." to "Sleep timer finished after the track ended.",
+    "Lagu selesai. Auto-next sedang dimatikan." to "The track ended. Auto-next is turned off.",
+    "Antrian selesai." to "The queue has ended.",
+    "Library dan koreksi manual Spotify saat ini akan diganti dengan data dari " to "The current library and Spotify manual matches will be replaced with data from ",
+    ". File musik asli tidak disalin; file lokal tetap memakai lokasi lamanya." to ". Original music files are not copied; local files keep their existing locations.",
 );
 
 private val prefixTranslations = listOf(
@@ -231,6 +251,9 @@ private val prefixTranslations = listOf(
     "Mencari pilihan pengganti untuk " to "Finding replacement options for ",
     "YouTube Music: " to "YouTube Music: ",
     "Sleep timer aktif: " to "Sleep timer active: ",
+    "Putar " to "Play ",
+    "Hapus " to "Remove ",
+    "Membaca " to "Reading ",
 );
 
 internal fun translateDesktopText(value: String, language: DesktopLanguage): String {
@@ -279,6 +302,12 @@ internal fun translateDesktopText(value: String, language: DesktopLanguage): Str
     }
     Regex("""^(.+) sudah ada di antrian\.$""").matchEntire(value)?.let {
         return "${it.groupValues[1]} is already in the queue."
+    }
+    Regex("""^Buka antrian, (\\d+) lagu$""").matchEntire(value)?.let {
+        return "Open queue, ${it.groupValues[1]} tracks"
+    }
+    Regex("""^Simpan (\\d+) lagu ke Library$""").matchEntire(value)?.let {
+        return "Save ${it.groupValues[1]} tracks to Library"
     }
     if (value.startsWith("Hasil untuk “") && value.endsWith("”")) {
         return "Results for “" + value.removePrefix("Hasil untuk “").removeSuffix("”") + "”"
