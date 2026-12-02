@@ -246,7 +246,12 @@ internal class DesktopPartyPlaybackSynchronizer(
                 if (!newest.clockSynced) return
 
                 val remaining = partyClient.msUntilStart()
-                if (remaining <= 0L) break
+                if (partySyncMayStart(
+                        isPlaying = newest.playback.isPlaying,
+                        clockSynced = newest.clockSynced,
+                        msUntilStart = remaining,
+                    )
+                ) break
                 delay(remaining.coerceAtMost(PARTY_START_POLL_MS))
             }
 
