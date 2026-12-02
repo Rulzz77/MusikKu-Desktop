@@ -56,7 +56,7 @@ class DesktopEqualizerTest {
     @Test
     fun presetsHaveTenValidBandsAndDoNotMutateTheFlatPreset() {
         assertTrue(DesktopEqualizer.PRESETS.values.all { it.size == 10 })
-        DesktopEqualizer.PRESETS.values.forEach(DesktopEqualizer::validate)
+        DesktopEqualizer.PRESETS.values.forEach { DesktopEqualizer.validate(it) }
         assertEquals(DesktopEqualizer.FLAT_GAINS, DesktopEqualizer.PRESETS.getValue("Flat"))
     }
 }
