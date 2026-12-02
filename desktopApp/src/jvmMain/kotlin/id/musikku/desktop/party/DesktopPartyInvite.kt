@@ -99,15 +99,28 @@ internal data class DesktopPartyInvite(
                 "Ukuran gambar QR tidak valid atau terlalu besar (maksimal 20 MB)."
             }
 
-            val image = runCatching { ImageIO.read(file) }.getOrNull()
-                ?: throw IllegalArgumentException("File bukan gambar QR yang didukung.")
-            require(
-                image.width in 1..MAX_IMAGE_DIMENSION &&
-                    image.height in 1..MAX_IMAGE_DIMENSION &&
-                    image.width.toLong() * image.height.toLong() <= MAX_IMAGE_PIXELS
-            ) {
-                "Resolusi gambar QR terlalu besar."
-            }
+            val image = runCatching {
+                ImageIO.createImageInputStream(file)?.use { input ->
+                    val readers = ImageIO.getImageReaders(input)
+                    require(readers.hasNext()) { "File bukan gambar QR yang didukung." }
+                    val reader = readers.next()
+                    try {
+                        reader.setInput(input, true, true)
+                        val width = reader.getWidth(0)
+                        val height = reader.getHeight(0)
+                        require(
+                            width in 1..MAX_IMAGE_DIMENSION &&
+                                height in 1..MAX_IMAGE_DIMENSION &&
+                                width.toLong() * height.toLong() <= MAX_IMAGE_PIXELS
+                        ) {
+                            "Resolusi gambar QR terlalu besar."
+                        }
+                        reader.read(0)
+                    } finally {
+                        reader.dispose()
+                    }
+                }
+            }.getOrNull() ?: throw IllegalArgumentException("File bukan gambar QR yang didukung.")
 
             val decoded = runCatching {
                 val bitmap = BinaryBitmap(HybridBinarizer(BufferedImageLuminanceSource(image)))
