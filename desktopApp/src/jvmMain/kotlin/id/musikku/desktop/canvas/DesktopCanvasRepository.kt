@@ -7,6 +7,8 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Channel
 import kotlinx.coroutines.launch
@@ -49,6 +51,7 @@ internal object DesktopCanvasRepository {
     private const val POSITIVE_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
     private const val NEGATIVE_CACHE_TTL_MS = 5L * 60L * 1000L
     private const val CACHE_SIZE = 64
+    private const val MAX_ARTWORK_IMAGE_BYTES = 4 * 1024 * 1024
     private const val REQUEST_TIMEOUT_MS = 6_000L
     private const val APPLE_LOOKUP_TIMEOUT_MS = 15_000L
     private const val APPLE_CATALOG = "https://amp-api.music.apple.com/v1/catalog"
@@ -485,6 +488,24 @@ internal object DesktopCanvasRepository {
         "Referer" to "https://music.apple.com/",
         "User-Agent" to USER_AGENT,
     )
+
+    suspend fun fetchArtworkImageBytes(url: String): ByteArray? {
+        if (!isSafeArtworkImageUrl(url)) return null
+        return try {
+            val response = client.get(url) {
+                header("User-Agent", USER_AGENT)
+                header("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
+            }
+            if (response.status.value !in 200..299) return null
+            val declaredLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+            if (declaredLength != null && declaredLength > MAX_ARTWORK_IMAGE_BYTES) return null
+            response.bodyAsBytes().takeIf { it.isNotEmpty() && it.size <= MAX_ARTWORK_IMAGE_BYTES }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private suspend fun getText(
         url: String,
