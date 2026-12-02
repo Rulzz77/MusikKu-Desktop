@@ -37,6 +37,17 @@ class DesktopTextTest {
     }
 
     @Test
+    fun translatesAutoMixSettingsForEnglishUsers() {
+        assertEquals(
+            "Blend the next track smoothly before the current track ends.",
+            translateDesktopText(
+                "Campur lagu berikutnya secara halus sebelum lagu saat ini selesai.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+    }
+
+    @Test
     fun translatesUnknownTextSafelyWithoutDroppingIt() {
         val unknown = "Pesan baru yang belum memiliki terjemahan."
         assertEquals(unknown, translateDesktopText(unknown, DesktopLanguage.ENGLISH))
