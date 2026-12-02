@@ -1,0 +1,330 @@
+package id.musikku.desktop
+
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text as MaterialText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+
+enum class DesktopLanguage(val storageValue: String) {
+    INDONESIAN("id"),
+    ENGLISH("en");
+
+    companion object {
+        fun fromStoredValue(value: String): DesktopLanguage =
+            entries.firstOrNull { it.storageValue == value } ?: INDONESIAN
+    }
+}
+
+internal val LocalDesktopLanguage = staticCompositionLocalOf { DesktopLanguage.INDONESIAN }
+
+/**
+ * A single translation layer for every Compose text label in the Desktop UI.
+ * The Indonesian strings remain the source of truth so older data and fallback
+ * messages continue to render safely when a translation has not been added yet.
+ */
+private val englishText = mapOf(
+    "DESKTOP EDITION" to "DESKTOP EDITION",
+    "Dibangun untuk layar yang lebih luas." to "Designed for larger screens.",
+    "Tahap 5 · YouTube Music" to "Stage 5 · YouTube Music",
+    "Cari lagu, album, atau artis..." to "Search songs, albums, or artists...",
+    "YOUR MUSIC, YOUR SPACE" to "YOUR MUSIC, YOUR SPACE",
+    "Semua musikmu.\nSatu tempat." to "All your music.\nOne place.",
+    "MusikKu sedang disiapkan untuk pengalaman Desktop. Kita mulai dengan ruang yang rapi untuk mencari, menyimpan, dan menikmati musik." to "MusikKu is being prepared for Desktop. Start with a clean space to discover, save, and enjoy music.",
+    "Jelajahi musik" to "Explore music",
+    "Buka file lokal" to "Open local file",
+    "RUANG MUSIKMU" to "YOUR MUSIC SPACE",
+    "Mulai dari sini" to "Start here",
+    "Koleksi pribadi" to "Personal collection",
+    "Playlist dan lagu favoritmu akan tersimpan di perangkat ini." to "Your playlists and favorite tracks stay saved on this device.",
+    "Buka Library" to "Open Library",
+    "Temukan musik" to "Discover music",
+    "Cari lagu, album, dan artis dari sumber musik yang akan dihubungkan." to "Search songs, albums, and artists from connected music sources.",
+    "Mulai mencari" to "Start searching",
+    "YANG SEDANG DISIAPKAN" to "COMING TO DESKTOP",
+    "Pengalaman lirik" to "Lyrics experience",
+    "Visual yang hidup" to "Living visuals",
+    "Kontrol pemutaran" to "Playback controls",
+    "DALAM RENCANA" to "PLANNED",
+    "Jelajahi sumber musik" to "Explore music sources",
+    "Halaman ini akan menjadi tempat menemukan rilisan, artis, dan playlist. Integrasi katalog belum diaktifkan." to "This page will help you discover releases, artists, and playlists. Catalog integration is not enabled yet.",
+    "Pencarian dan pemutaran musik" to "Music search and playback",
+    "Impor playlist ke koleksi lokal" to "Import playlists into your local library",
+    "Sudah tahu lagu yang dicari?" to "Already know what you want to hear?",
+    "Buka pencarian untuk menyiapkan alur pencarian Desktop." to "Open Search to find music on Desktop.",
+    "Buka Search" to "Open Search",
+    "INTEGRASI MENYUSUL" to "INTEGRATION COMING SOON",
+    "Masukkan judul lagu atau nama artis terlebih dahulu." to "Enter a song title or artist name first.",
+    "Pencarian YouTube Music gagal." to "YouTube Music search failed.",
+    "Cari lagu, album, artis, dan playlist dari YouTube Music." to "Search songs, albums, artists, and playlists on YouTube Music.",
+    "GUEST · TANPA LOGIN" to "GUEST · NO SIGN-IN",
+    "Nama lagu, album, atau artis..." to "Song, album, or artist name...",
+    "Muat lagi" to "Load more",
+    "Siap mencari musik" to "Ready to find music",
+    "Masukkan kata kunci lalu tekan Cari. Hasil lagu hanya menampilkan audio musik, bukan video atau episode podcast." to "Enter a keyword and select Search. Results show music tracks only, not videos or podcast episodes.",
+    "Putar di MusikKu" to "Play in MusikKu",
+    "Tambahkan ke antrian" to "Add to queue",
+    "Tambahkan ke playlist" to "Add to playlist",
+    "Buka di YouTube Music" to "Open in YouTube Music",
+    "Browser eksternal tidak tersedia di komputer ini." to "An external browser is not available on this computer.",
+    "Perpustakaan musikmu" to "Your music library",
+    "Playlist baru" to "New playlist",
+    "Kembali ke playlist" to "Back to playlists",
+    "Hapus playlist" to "Delete playlist",
+    "Tambah file lokal" to "Add local files",
+    "Playlist ini masih kosong" to "This playlist is empty",
+    "Tambahkan file audio dari komputer atau cari lagu YouTube Music." to "Add audio files from your computer or find songs on YouTube Music.",
+    "Pilih file" to "Choose files",
+    "Cari musik" to "Find music",
+    "Putar lagu" to "Play track",
+    "Hapus lagu dari playlist" to "Remove track from playlist",
+    "Belum ada playlist" to "No playlists yet",
+    "Buat playlist lokal untuk file audio komputer atau lagu YouTube Music. Koleksi ini tetap tersimpan tanpa login." to "Create a local playlist for computer audio files or YouTube Music tracks. Your collection is saved without signing in.",
+    "Buat playlist" to "Create playlist",
+    "Simpan ke playlist" to "Save to playlist",
+    "Belum ada playlist. Buat playlist baru untuk menyimpan lagu ini." to "There are no playlists yet. Create one to save this track.",
+    "Buat playlist baru" to "Create a new playlist",
+    "Playlist disimpan di komputer ini dan tidak memerlukan login." to "Playlists are saved on this computer and do not require sign-in.",
+    "Nama playlist" to "Playlist name",
+    "Contoh: Favorit" to "Example: Favorites",
+    "Antrian pemutaran" to "Playback queue",
+    "Tidak ada lagu berikutnya" to "No upcoming tracks",
+    "SEDANG DIPUTAR" to "NOW PLAYING",
+    "Antrian masih kosong. Tambahkan lagu dari hasil pencarian." to "The queue is empty. Add tracks from search results.",
+    "RIWAYAT TERAKHIR" to "RECENT HISTORY",
+    "Bersihkan berikutnya" to "Clear upcoming",
+    "Putar lagu ini" to "Play this track",
+    "Hapus dari antrian" to "Remove from queue",
+    "Koleksi Offline" to "Offline Library",
+    "Salin file audio dari komputer ke folder MusikKu agar tetap tersedia meski folder sumber dipindahkan." to "Copy audio files from your computer into MusikKu so they remain available even if the original folder is moved.",
+    "File audio" to "Audio files",
+    "Penyimpanan dipakai" to "Storage used",
+    "Impor audio" to "Import audio",
+    "Belum ada file offline" to "No offline files yet",
+    "Impor MP3, FLAC, WAV, AAC, dan format audio lain dari komputer." to "Import MP3, FLAC, WAV, AAC, and other audio formats from your computer.",
+    "Pilih file audio" to "Choose audio files",
+    "File yang diimpor disalin ke folder OfflineMusic milik MusikKu. Menghapus item di sini hanya menghapus salinan yang dikelola aplikasi, bukan file sumber di komputer." to "Imported files are copied to MusikKu's OfflineMusic folder. Removing an item here deletes only the app-managed copy, not the original file on your computer.",
+    "Atur pengalaman Desktop" to "Customize your Desktop experience",
+    "Pengaturan akan disimpan secara terpisah dari aplikasi Android." to "Settings are stored separately from the Android app.",
+    "Bahasa antarmuka" to "Interface language",
+    "Preferensi pengurangan gerakan belum diaktifkan." to "Reduced-motion preferences are not available yet.",
+    "Tema aplikasi" to "App theme",
+    "Tema diterapkan langsung ke seluruh tampilan MusikKu Desktop." to "The theme is applied throughout MusikKu Desktop.",
+    "Preferensi pemutaran" to "Playback preferences",
+    "Halaman awal" to "Startup page",
+    "Volume awal" to "Startup volume",
+    "Auto-next" to "Auto-next",
+    "Putar lagu berikutnya otomatis saat lagu selesai." to "Automatically play the next track when the current one ends.",
+    "Pengaturan gagal" to "Settings error",
+    "Data & penyimpanan" to "Data & storage",
+    "Lokasi musik" to "Music location",
+    "Folder lokal dan koleksi offline" to "Local folders and offline collection",
+    "Antrian dan pengelolaan file" to "Queue and file management",
+    "Backup & Restore" to "Backup & Restore",
+    "Cadangkan playlist, referensi file lokal, koreksi manual Spotify, dan seluruh salinan audio di OfflineMusic. Arsip dapat berukuran besar; pastikan ruang penyimpanan cukup." to "Back up playlists, local file references, Spotify manual matches, and all audio copies in OfflineMusic. Archives can be large; make sure you have enough storage space.",
+    "Buat backup" to "Create backup",
+    "Pulihkan backup" to "Restore backup",
+    "Lisensi & legal" to "Licenses & legal",
+    "Lisensi source code" to "Source code license",
+    "Kode asli MusikKu Desktop menggunakan GNU GPL versi 3.0 saja (GPL-3.0-only)." to "Original MusikKu Desktop code is licensed under GNU GPL version 3.0 only (GPL-3.0-only).",
+    "Hak pengguna" to "User rights",
+    "Kamu boleh menjalankan, mempelajari, membagikan, dan memodifikasi aplikasi sesuai GPL-3.0." to "You may run, study, share, and modify the app under GPL-3.0.",
+    "Tanpa garansi" to "No warranty",
+    "Aplikasi disediakan apa adanya, tanpa garansi sejauh diizinkan hukum." to "The app is provided as is, without warranty to the extent permitted by law.",
+    "Buka salinan lisensi lengkap (LICENSE)" to "Open the full license (LICENSE)",
+    "Belum ada lagu diputar" to "No track is playing",
+    "Menyiapkan audio..." to "Preparing audio...",
+    "Sedang diputar" to "Playing",
+    "Pemutaran selesai" to "Playback finished",
+    "Buka file audio dari komputer" to "Open an audio file from your computer",
+    "Buka file audio" to "Open audio file",
+    "Lagu sebelumnya" to "Previous track",
+    "Lagu berikutnya" to "Next track",
+    "Acak antrian" to "Shuffle queue",
+    "Ulangi mati" to "Repeat off",
+    "Ulangi antrian" to "Repeat queue",
+    "Ulangi satu lagu" to "Repeat one track",
+    "Buka lirik" to "Open lyrics",
+    "Simpan backup MusikKu" to "Save MusikKu backup",
+    "Backup MusikKu (*.zip)" to "MusikKu backup (*.zip)",
+    "Pilih file backup MusikKu" to "Choose a MusikKu backup file",
+    "Tambahkan file audio ke playlist" to "Add audio files to playlist",
+    "MusikKu akan menghentikan pemutaran sesuai pilihanmu." to "MusikKu will stop playback according to your selection.",
+    "Aktif: berhenti setelah lagu selesai" to "Active: stop after the current track",
+    "Berhenti setelah lagu selesai" to "Stop after the current track",
+    "Mulai timer" to "Start timer",
+    "Lirik tersinkron tidak ditemukan untuk lagu ini." to "Synchronized lyrics were not found for this track.",
+    "Lirik gagal dimuat." to "Lyrics could not be loaded.",
+    "Terjemahan tidak tersedia." to "Translation is unavailable.",
+    "Putar lagu untuk melihat lirik tersinkron." to "Play a track to see synchronized lyrics.",
+    "Lirik belum tersedia." to "Lyrics are not available yet.",
+    "Tempel link playlist Spotify terlebih dahulu." to "Paste a Spotify playlist link first.",
+    "Membaca playlist publik Spotify..." to "Reading the public Spotify playlist...",
+    "Playlist berhasil dibaca. Periksa hasil pencocokan sebelum menyimpan." to "Playlist loaded. Review the matched tracks before saving.",
+    "Playlist Spotify gagal diimpor." to "The Spotify playlist could not be imported.",
+    "Tidak ada kandidat lagu yang ditemukan." to "No replacement tracks were found.",
+    "Pencarian kandidat gagal." to "Could not search for replacement tracks.",
+    "Lagu ini sudah dipasangkan dengan baris Spotify lain." to "This track is already matched to another Spotify row.",
+    "Koreksi disimpan untuk impor playlist berikutnya." to "This correction is saved for the next playlist import.",
+    "Koreksi manual tidak dapat disimpan." to "The manual correction could not be saved.",
+    "Impor Spotify" to "Spotify Import",
+    "Ubah playlist Spotify publik menjadi playlist lokal MusikKu. Tidak perlu login Spotify." to "Turn a public Spotify playlist into a local MusikKu playlist. No Spotify sign-in required.",
+    "Link playlist publik" to "Public playlist link",
+    "Baca playlist" to "Read playlist",
+    "Belum cocok" to "Not matched",
+    "Nama playlist lokal" to "Local playlist name",
+    "Playlist lokal berhasil disimpan." to "Local playlist saved.",
+    "LAGU YANG COCOK" to "MATCHED TRACKS",
+    "DIPILIH MANUAL" to "MANUALLY SELECTED",
+    "Hasil sama sudah digunakan baris Spotify lain" to "This match is already used by another Spotify row",
+    "Pencarian gagal sementara; coba cari pengganti" to "Search temporarily failed; try finding a replacement",
+    "Belum ditemukan pasangan yang cukup meyakinkan" to "No confident match was found",
+    "Mencari..." to "Searching...",
+    "Cari pengganti manual" to "Find a manual replacement",
+    "Lirik" to "Lyrics",
+    "Terjemahan" to "Translation",
+    "Indonesia" to "Indonesian",
+    "English" to "English",
+    "Terjemahkan" to "Translate",
+    "Ulangi" to "Translate again",
+    "Sleep Timer" to "Sleep Timer",
+    "Tampilan" to "Appearance",
+    "Animasi" to "Animation",
+    "Dark" to "Dark",
+    "Light" to "Light",
+    "Indonesia" to "Indonesia",
+    "Bahasa Indonesia" to "Indonesian",
+    "Inggris" to "English",
+    "Pilih bahasa yang digunakan di seluruh tampilan aplikasi." to "Choose the language used throughout the app.",
+    "Berhasil disimpan." to "Saved successfully.",
+    "Batal" to "Cancel",
+    "Tutup" to "Close",
+    "Pulihkan backup?" to "Restore backup?",
+    "Pulihkan data" to "Restore data",
+);
+
+private val prefixTranslations = listOf(
+    "Pengaturan gagal dimuat: " to "Settings could not be loaded: ",
+    "Library lokal tidak dapat dibaca: " to "The local library could not be read: ",
+    "Koleksi offline tidak dapat dibaca: " to "The offline collection could not be read: ",
+    "Pengaturan gagal disimpan: " to "Settings could not be saved: ",
+    "Library tidak bisa disimpan: " to "The library could not be saved: ",
+    "Backup berhasil: " to "Backup completed: ",
+    "Backup gagal: " to "Backup failed: ",
+    "Restore berhasil: " to "Restore completed: ",
+    "Data lokal sudah dipulihkan dari " to "Local data was restored from ",
+    "Restore gagal: " to "Restore failed: ",
+    "Koleksi offline gagal dimuat: " to "The offline collection could not be loaded: ",
+    "Impor offline gagal: " to "Offline import failed: ",
+    "File tidak dapat dihapus: " to "The file could not be removed: ",
+    "Membuka " to "Opening ",
+    "Mencari pilihan pengganti untuk " to "Finding replacement options for ",
+    "YouTube Music: " to "YouTube Music: ",
+    "Sleep timer aktif: " to "Sleep timer active: ",
+);
+
+internal fun translateDesktopText(value: String, language: DesktopLanguage): String {
+    if (language == DesktopLanguage.INDONESIAN) return value
+    englishText[value]?.let { return it }
+
+    for ((source, target) in prefixTranslations) {
+        if (value.startsWith(source)) {
+            val suffix = value.removePrefix(source)
+            return target + suffix
+        }
+    }
+
+    Regex("""^(\d+) hasil ditemukan$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} results found"
+    }
+    Regex("""^(\d+) playlist · (\d+) lagu tersimpan di komputer ini$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} playlists · ${it.groupValues[2]} tracks saved on this computer"
+    }
+    Regex("""^(\d+) lagu · playlist lokal$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} tracks · local playlist"
+    }
+    Regex("""^(\d+) lagu berikutnya$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} upcoming tracks"
+    }
+    Regex("""^(\d+) lagu$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} tracks"
+    }
+    Regex("""^Durasi khusus: (\d+) jam (\d+) menit$""").matchEntire(value)?.let {
+        return "Custom duration: ${it.groupValues[1]} hr ${it.groupValues[2]} min"
+    }
+    Regex("""^(\d+) file lokal ditambahkan\. File tetap berada di folder aslinya\.$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} local files added. The files remain in their original folders."
+    }
+    Regex("""^(\d+) file disalin ke koleksi offline, (\d+) duplikat dilewati, (\d+) file ditolak\.$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} files copied to Offline Library, ${it.groupValues[2]} duplicates skipped, ${it.groupValues[3]} files rejected."
+    }
+    Regex("""^File (.+) dihapus dari koleksi offline\.$""").matchEntire(value)?.let {
+        return "File ${it.groupValues[1]} removed from the Offline Library."
+    }
+    Regex("""^(.+) sudah ada di playlist "(.+)"\.$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} is already in playlist "${it.groupValues[2]}"."
+    }
+    Regex("""^(.+) ditambahkan ke antrian\.$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} added to the queue."
+    }
+    Regex("""^(.+) sudah ada di antrian\.$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} is already in the queue."
+    }
+    if (value.startsWith("Hasil untuk “") && value.endsWith("”")) {
+        return "Results for “" + value.removePrefix("Hasil untuk “").removeSuffix("”") + "”"
+    }
+    if (value.startsWith("Sleep ")) return value
+
+    return value
+}
+
+@Composable
+fun Text(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontStyle: FontStyle? = null,
+    fontWeight: FontWeight? = null,
+    fontFamily: FontFamily? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    textDecoration: TextDecoration? = null,
+    textAlign: TextAlign? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+    style: TextStyle = LocalTextStyle.current,
+) {
+    MaterialText(
+        text = translateDesktopText(text, LocalDesktopLanguage.current),
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontStyle = fontStyle,
+        fontWeight = fontWeight,
+        fontFamily = fontFamily,
+        letterSpacing = letterSpacing,
+        textDecoration = textDecoration,
+        textAlign = textAlign,
+        lineHeight = lineHeight,
+        overflow = overflow,
+        softWrap = softWrap,
+        maxLines = maxLines,
+        minLines = minLines,
+        onTextLayout = onTextLayout,
+        style = style,
+    )
+}
