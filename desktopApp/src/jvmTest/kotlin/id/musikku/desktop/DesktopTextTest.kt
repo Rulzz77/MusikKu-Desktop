@@ -84,6 +84,15 @@ class DesktopTextTest {
     }
 
     @Test
+    fun translatesDesktopSectionsAndFeatureCardsToIndonesian() {
+        assertEquals("EDISI DESKTOP", translateDesktopText("DESKTOP EDITION", DesktopLanguage.INDONESIAN))
+        assertEquals("RUANG KERJA", translateDesktopText("WORKSPACE", DesktopLanguage.INDONESIAN))
+        assertEquals("MUSIKMU, RUANGMU", translateDesktopText("YOUR MUSIC, YOUR SPACE", DesktopLanguage.INDONESIAN))
+        assertEquals("Lirik & terjemahan", translateDesktopText("Lyrics & translation", DesktopLanguage.INDONESIAN))
+        assertEquals("Unduhan", translateDesktopText("Download", DesktopLanguage.INDONESIAN))
+    }
+
+    @Test
     fun unknownStoredLanguageFallsBackToIndonesian() {
         assertEquals(DesktopLanguage.INDONESIAN, DesktopLanguage.fromStoredValue("fr"))
     }
