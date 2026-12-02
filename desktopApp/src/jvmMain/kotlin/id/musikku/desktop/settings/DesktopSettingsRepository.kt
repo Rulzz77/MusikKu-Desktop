@@ -129,7 +129,7 @@ class DesktopSettingsRepository(
             put("crossfadeSeconds", JsonPrimitive(settings.crossfadeSeconds))
             put("audioOutputDevice", JsonPrimitive(settings.audioOutputDevice))
             put("equalizerEnabled", JsonPrimitive(settings.equalizerEnabled))
-            put("equalizerBands", JsonArray(settings.equalizerBands.map(::JsonPrimitive)))
+            put("equalizerBands", JsonArray(settings.equalizerBands.map { JsonPrimitive(it) }))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent
