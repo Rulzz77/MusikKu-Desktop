@@ -31,6 +31,13 @@ internal object MusicSearchParser {
             }
         }
 
+        collectRenderers(response, "musicTwoRowItemRenderer").forEach { renderer ->
+            val entry = parseTwoRowItem(renderer)
+            if (entry != null && accept(entry, filter) && seen.add(entry.identity())) {
+                entries += entry
+            }
+        }
+
         return MusicSearchPage(entries, continuationToken(response))
     }
 
@@ -97,7 +104,57 @@ internal object MusicSearchParser {
         is MusicSearchEntry.Browse -> "browse:$browseId"
     }
 
-    private fun parseCard(card: JsonObject): MusicSearchEntry? {
+    private fun parseTwoRowItem(renderer: JsonObject): MusicSearchEntry? {
+        val title = renderer.obj("title").runs().trim()
+        if (title.isBlank()) return null
+
+        val endpoint = renderer.obj("navigationEndpoint")
+        val browseEndpoint = endpoint.obj("browseEndpoint")
+        val rawBrowseId = browseEndpoint.str("browseId")
+        val browseId = rawBrowseId?.takeUnless { it.startsWith("MPED") }
+        val videoId = endpoint.obj("watchEndpoint").str("videoId")
+            ?: rawBrowseId?.takeIf { it.startsWith("MPED") }?.removePrefix("MPED")
+        val subtitle = renderer.obj("subtitle").runs()
+        val parts = subtitle.split(BULLET).map(String::trim).filter(String::isNotBlank)
+        val rowType = parts.firstOrNull().orEmpty()
+        val pageType = browseEndpoint.obj("browseEndpointContextSupportedConfigs")
+            .obj("browseEndpointContextMusicConfig").str("pageType").orEmpty()
+        if (isPodcast(rowType) || "PODCAST" in pageType || "NON_MUSIC_AUDIO_TRACK" in pageType) return null
+
+        val thumbnail = renderer.obj("thumbnailRenderer")
+            .obj("musicThumbnailRenderer")
+            .obj("thumbnail")
+            .array("thumbnails")
+            .orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .maxByOrNull { it.int("width") ?: 0 }
+        val thumbnailUrl = thumbnail?.str("url")
+        val width = thumbnail?.int("width")
+        val height = thumbnail?.int("height")
+
+        if (browseId != null) {
+            return browseFromEndpoint(
+                endpoint = browseEndpoint,
+                title = title,
+                subtitle = subtitle,
+                thumbnailUrl = thumbnailUrl,
+            )
+        }
+
+        if (videoId.isNullOrBlank() || isVideo(rowType, width, height) ||
+            renderer.str("aspectRatio")?.contains("16_9") == true
+        ) return null
+
+        return MusicSearchEntry.Track(
+            videoId = videoId,
+            title = title,
+            artist = artistFrom(parts),
+            thumbnailUrl = thumbnailUrl,
+            durationText = parts.firstOrNull { DURATION.matches(it) },
+        )
+    }
+
+    private fun parseCard(card: JsonObject): MusicSearchEntry? {    private fun parseCard(card: JsonObject): MusicSearchEntry? {
         val tap = card.obj("onTap")
         val endpoint = tap.obj("browseEndpoint")
         if (endpoint != null) {
