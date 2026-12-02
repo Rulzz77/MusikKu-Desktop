@@ -1204,10 +1204,25 @@ fun MusikKuDesktopApp() {
                         when (destination) {
                             Destination.Home -> HomePage(
                                 onSearch = { selected = Destination.Search.name },
+                                onSearchQuery = { query ->
+                                    searchQuery = query
+                                    selected = Destination.Search.name
+                                },
                                 onLibrary = { selected = Destination.Library.name },
+                                onOffline = { selected = Destination.Offline.name },
+                                onSpotifyImport = { selected = Destination.Spotify.name },
                                 onOpenFile = openLocalFile,
+                                playlistCount = playlists.size,
+                                savedTrackCount = playlists.sumOf { it.tracks.size },
+                                offlineCount = offlineTracks.size,
                             )
-                            Destination.Explore -> ExplorePage(onSearch = { selected = Destination.Search.name })
+                            Destination.Explore -> ExplorePage(
+                                onSearchQuery = { query ->
+                                    searchQuery = query
+                                    selected = Destination.Search.name
+                                },
+                                onSpotifyImport = { selected = Destination.Spotify.name },
+                            )
                             Destination.Search -> SearchPage(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
@@ -1594,12 +1609,18 @@ private fun TopBar(
 @Composable
 private fun HomePage(
     onSearch: () -> Unit,
+    onSearchQuery: (String) -> Unit,
     onLibrary: () -> Unit,
+    onOffline: () -> Unit,
+    onSpotifyImport: () -> Unit,
     onOpenFile: () -> Unit,
+    playlistCount: Int,
+    savedTrackCount: Int,
+    offlineCount: Int,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Box(
             modifier = Modifier
@@ -1634,7 +1655,7 @@ private fun HomePage(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "MusikKu sedang disiapkan untuk pengalaman Desktop. Kita mulai dengan ruang yang rapi untuk mencari, menyimpan, dan menikmati musik.",
+                    "Cari dan putar musik dari YouTube Music tanpa login. Simpan lagu ke playlist lokal, lalu lanjutkan ke lirik, antrian, dan Listen Together.",
                     color = Color.White.copy(alpha = 0.76f),
                     fontSize = 12.sp,
                     lineHeight = 19.sp,
@@ -1647,7 +1668,7 @@ private fun HomePage(
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Jelajahi musik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Cari musik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = onOpenFile,
@@ -1680,37 +1701,95 @@ private fun HomePage(
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("RUANG MUSIKMU", color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("Mulai dari sini", color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        ExploreCategorySection(
+            title = "Cari cepat berdasarkan genre",
+            categories = DesktopExploreCatalog.genres.take(6),
+            onSearch = onSearchQuery,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Text("Koleksi di perangkat ini", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeMetricCard("Playlist lokal", playlistCount.toString(), Modifier.weight(1f))
+                HomeMetricCard("Lagu tersimpan", savedTrackCount.toString(), Modifier.weight(1f))
+                HomeMetricCard("File offline", offlineCount.toString(), Modifier.weight(1f))
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             FeatureCard(
                 title = "Koleksi pribadi",
-                description = "Playlist dan lagu favoritmu akan tersimpan di perangkat ini.",
+                description = "Buka playlist lokal dan lanjutkan musik yang sudah kamu simpan.",
                 icon = Icons.Default.Album,
                 action = "Buka Library",
                 onClick = onLibrary,
                 modifier = Modifier.weight(1f),
             )
             FeatureCard(
-                title = "Temukan musik",
-                description = "Cari lagu, album, dan artis dari sumber musik yang akan dihubungkan.",
-                icon = Icons.Default.Search,
-                action = "Mulai mencari",
-                onClick = onSearch,
+                title = "Koleksi offline",
+                description = "Kelola salinan file audio yang disimpan di folder MusikKu.",
+                icon = Icons.Default.FolderOpen,
+                action = "Lihat koleksi offline",
+                onClick = onOffline,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Text("YANG SEDANG DISIAPKAN", color = MutedText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SmallStatusCard("Lyrics & translation", "Pengalaman lirik", Modifier.weight(1f))
-            SmallStatusCard("Canvas & artwork", "Visual yang hidup", Modifier.weight(1f))
-            SmallStatusCard("Queue & AutoMix", "Kontrol pemutaran", Modifier.weight(1f))
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Punya playlist Spotify publik?", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("Impor lagu yang cocok ke playlist lokal tanpa login Spotify.", color = MutedText, fontSize = 10.sp)
+                }
+                TextButton(onClick = onSpotifyImport) {
+                    Text("Impor Spotify", color = AccentPink, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeMetricCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier = modifier, color = RaisedSurface, shape = RoundedCornerShape(15.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = MutedText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ExploreCategorySection(
+    title: String,
+    categories: List<ExploreCategory>,
+    onSearch: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        categories.chunked(3).forEach { rowCategories ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                rowCategories.forEach { category ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onSearch(category.searchQuery) },
+                        label = { Text(category.label, fontSize = 10.sp) },
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -1768,47 +1847,68 @@ private fun SmallStatusCard(
 }
 
 @Composable
-private fun ExplorePage(onSearch: () -> Unit) {
+private fun ExplorePage(
+    onSearchQuery: (String) -> Unit,
+    onSpotifyImport: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Text("Jelajahi sumber musik", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Halaman ini akan menjadi tempat menemukan rilisan, artis, dan playlist. Integrasi katalog belum diaktifkan.", color = MutedText, fontSize = 12.sp, lineHeight = 19.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            SourceCard("YouTube Music", "Pencarian dan pemutaran musik", Modifier.weight(1f))
-            SourceCard("Spotify Import", "Impor playlist ke koleksi lokal", Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Jelajahi musik", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Pilih genre atau suasana, lalu MusikKu akan mencari lagu dari katalog YouTube Music. Koneksi internet diperlukan; tidak perlu login.",
+                color = MutedText,
+                fontSize = 12.sp,
+                lineHeight = 19.sp,
+            )
         }
-        Surface(color = RaisedSurface, shape = RoundedCornerShape(21.dp)) {
+
+        Surface(color = Color(0xFF24332F), shape = RoundedCornerShape(15.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Sudah tahu lagu yang dicari?", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text("Buka pencarian untuk menyiapkan alur pencarian Desktop.", color = MutedText, fontSize = 11.sp)
-                }
-                Button(onClick = onSearch, colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk)) {
-                    Text("Buka Search", fontSize = 11.sp)
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFF9FE0C8), modifier = Modifier.size(20.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Pencarian YouTube Music · Guest", color = Color(0xFFB7E8D6), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Kategori di bawah membuka hasil lagu yang bisa diputar, dimasukkan ke antrian, atau disimpan.", color = Color(0xFFD3E9E1), fontSize = 10.sp)
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SourceCard(
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(modifier = modifier, color = RaisedSurface, shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentPink, modifier = Modifier.size(25.dp))
-            Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 17.sp)
-            Text("INTEGRASI MENYUSUL", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        ExploreCategorySection(
+            title = "GENRE",
+            categories = DesktopExploreCatalog.genres,
+            onSearch = onSearchQuery,
+        )
+
+        ExploreCategorySection(
+            title = "SUASANA",
+            categories = DesktopExploreCatalog.moods,
+            onSearch = onSearchQuery,
+        )
+
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Impor playlist publik Spotify", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Pindahkan lagu yang cocok ke playlist lokal MusikKu.", color = MutedText, fontSize = 10.sp)
+                }
+                Button(
+                    onClick = onSpotifyImport,
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Buka impor", fontSize = 10.sp)
+                }
+            }
         }
     }
 }
