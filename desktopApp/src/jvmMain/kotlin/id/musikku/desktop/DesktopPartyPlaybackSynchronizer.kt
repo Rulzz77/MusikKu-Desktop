@@ -68,6 +68,7 @@ internal class DesktopPartyPlaybackSynchronizer(
     private var requestedTrackKey: String? = null
     private var activeTrackKey: String? = null
     private var activeTrackVideoId: String? = null
+    private var lastObservedPlaybackSeq: Long? = null
     private var awaitingScheduledStart = false
     private var loadJob: Job? = null
     private var reconcileJob: Job? = null
@@ -82,6 +83,7 @@ internal class DesktopPartyPlaybackSynchronizer(
                 requestedTrackKey = null
                 activeTrackKey = null
                 activeTrackVideoId = null
+                lastObservedPlaybackSeq = null
                 awaitingScheduledStart = false
                 loadJob?.cancel()
                 loadJob = null
@@ -96,11 +98,22 @@ internal class DesktopPartyPlaybackSynchronizer(
             requestedTrackKey = null
             activeTrackKey = null
             activeTrackVideoId = null
+            lastObservedPlaybackSeq = null
             awaitingScheduledStart = false
             loadJob?.cancel()
             loadJob = null
             reconcileJob?.cancel()
             reconcileJob = null
+        }
+
+        // A new server sequence may represent a scheduled play/seek even when
+        // the video ID and queue slot are unchanged. Pause at once, then wait
+        // for the new server anchor after the clock is synchronized.
+        val previousSeq = lastObservedPlaybackSeq
+        lastObservedPlaybackSeq = state.playback.seq
+        if (previousSeq != null && previousSeq != state.playback.seq && state.playback.isPlaying) {
+            awaitingScheduledStart = true
+            if (audioEngine.player.state.value.playWhenReady) audioEngine.player.pause()
         }
 
         // Android treats device-local files as a separate playback context:
@@ -302,6 +315,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         requestedTrackKey = null
         activeTrackKey = null
         activeTrackVideoId = null
+        lastObservedPlaybackSeq = null
         awaitingScheduledStart = false
         partyCode = null
     }
