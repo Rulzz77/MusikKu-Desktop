@@ -116,6 +116,13 @@ class DesktopTextTest {
     }
 
     @Test
+    fun translatesSharedPartyQueueLabels() {
+        assertEquals("Room queue", translateDesktopText("Antrean room", DesktopLanguage.ENGLISH))
+        assertEquals("6 tracks", translateDesktopText("6 lagu", DesktopLanguage.ENGLISH))
+        assertEquals("PLAYING", translateDesktopText("DIPUTAR", DesktopLanguage.ENGLISH))
+    }
+
+    @Test
     fun unknownStoredLanguageFallsBackToIndonesian() {
         assertEquals(DesktopLanguage.INDONESIAN, DesktopLanguage.fromStoredValue("fr"))
     }
