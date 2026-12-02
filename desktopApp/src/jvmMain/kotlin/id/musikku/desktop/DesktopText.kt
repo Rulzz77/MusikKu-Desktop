@@ -296,7 +296,7 @@ internal fun translateDesktopText(value: String, language: DesktopLanguage): Str
         return "File ${it.groupValues[1]} removed from the Offline Library."
     }
     Regex("""^(.+) sudah ada di playlist "(.+)"\.$""").matchEntire(value)?.let {
-        return "${it.groupValues[1]} is already in playlist "${it.groupValues[2]}"."
+        return "${it.groupValues[1]} is already in playlist \"${it.groupValues[2]}\"."
     }
     Regex("""^(.+) ditambahkan ke antrian\.$""").matchEntire(value)?.let {
         return "${it.groupValues[1]} added to the queue."
