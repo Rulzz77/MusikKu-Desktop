@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.isMediaLoaded
-import kotlin.math.abs
 
 internal const val PARTY_SYNC_DRIFT_LIMIT_MS = 1_200L
 private const val PARTY_STREAM_LOAD_TIMEOUT_MS = 30_000L
