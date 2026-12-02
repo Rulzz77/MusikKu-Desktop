@@ -65,7 +65,7 @@ private val englishText = mapOf(
     "Isi kategori gagal dimuat. Periksa koneksi lalu coba lagi." to "Category contents could not be loaded. Check your connection and try again.",
     "ARTIS" to "ARTIST",
     "LAGU" to "SONG",
-    "Kategori genre dan suasana diambil langsung dari katalog YouTube Music dalam mode guest. Tidak perlu login." to "Genre and mood categories are loaded directly from the YouTube Music catalog in guest mode. No sign-in is required.",    "Kategori genre dan suasana diambil langsung dari katalog YouTube Music dalam mode guest. Tidak perlu login." to "Genre and mood categories are loaded directly from the YouTube Music catalog in guest mode. No sign-in is required.",
+    "Kategori genre dan suasana diambil langsung dari katalog YouTube Music dalam mode guest. Tidak perlu login." to "Genre and mood categories are loaded directly from the YouTube Music catalog in guest mode. No sign-in is required.",
     "Muat ulang" to "Refresh",
     "YouTube Music · Guest" to "YouTube Music · Guest",
     "Pilih kategori untuk langsung mencari lagu yang sesuai." to "Choose a category to search for matching tracks.",
