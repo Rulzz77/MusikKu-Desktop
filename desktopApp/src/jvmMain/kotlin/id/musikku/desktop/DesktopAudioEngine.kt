@@ -84,6 +84,10 @@ internal class DesktopAudioEngine(
             "Perangkat audio yang dipilih tidak lagi tersedia. Muat ulang daftar perangkat."
         }
 
+        // Changing the endpoint while the second player is fading in can split
+        // the outgoing/incoming audio across different Windows devices.
+        if (crossfadeActive) abortCrossfade()
+
         val handles = listOf(player, standbyPlayer)
             .map { mediampPlayer ->
                 mediampPlayer.impl as? MPVHandle
