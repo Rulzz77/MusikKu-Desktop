@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 internal fun AudioEqualizerSettingsCard(
@@ -173,6 +174,12 @@ internal fun AudioEqualizerSettingsCard(
                 }
             }
 
+            Text(
+                "Gain positif dapat menyebabkan clipping. Turunkan volume jika suara mulai pecah.",
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = false,
@@ -205,4 +212,4 @@ private fun formatFrequency(value: Float): String =
     }
 
 private fun formatGain(value: Float): String =
-    (if (value > 0f) "+" else "") + "%.1f".format(value) + " dB"
+    (if (value > 0f) "+" else "") + "%.1f".format(Locale.US, value) + " dB"
