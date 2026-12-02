@@ -4,13 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.awt.LocalAwtWindow
-import kotlinx.coroutines.CoroutineScope
 import org.openani.mediamp.MediampPlayer
 import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.compose.rememberMediampPlayer
 import org.openani.mediamp.features.AudioLevelController
-import org.openani.mediamp.mpv.MpvMediampPlayerFactory
 import org.openani.mediamp.playUri
 import org.openani.mediamp.source.UriMediaData
 import org.openani.mediamp.togglePlayWhenReady
