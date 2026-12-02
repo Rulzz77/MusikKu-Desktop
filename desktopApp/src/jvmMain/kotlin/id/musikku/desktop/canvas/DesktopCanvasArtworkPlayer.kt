@@ -25,7 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.awt.LocalAwtWindow
-import androidx.compose.ui.awt.toComposeImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
 import org.openani.mediamp.compose.MediampPlayerSurface
@@ -35,8 +36,7 @@ import org.openani.mediamp.source.UriMediaData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
-import javax.imageio.ImageIO
+import org.jetbrains.skia.Image as SkiaImage
 
 /**
  * A separate, silent MPV instance for motion artwork. It never takes over the
@@ -60,7 +60,7 @@ internal fun DesktopCanvasArtworkPlayer(
         val url = fallbackImageUrl?.takeIf(::isSafeArtworkImageUrl) ?: return@LaunchedEffect
         val bytes = DesktopCanvasRepository.fetchArtworkImageBytes(url) ?: return@LaunchedEffect
         fallbackImage = withContext(Dispatchers.IO) {
-            runCatching { ImageIO.read(ByteArrayInputStream(bytes))?.toComposeImageBitmap() }.getOrNull()
+            runCatching { SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
         }
     }
 
@@ -107,6 +107,7 @@ internal fun DesktopCanvasArtworkPlayer(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SilentCanvasVideoSurface(
     artwork: DesktopCanvasArtwork,
