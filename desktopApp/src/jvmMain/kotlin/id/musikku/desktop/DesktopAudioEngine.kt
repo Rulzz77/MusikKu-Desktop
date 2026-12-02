@@ -61,7 +61,7 @@ internal class DesktopAudioEngine(
         get() = standbyPlayer.state.value.mediaStatus == MediaStatus.Ready
 
     val standbyFailed: Boolean
-        get() = standbyPlayer.state.value.mediaStatus == MediaStatus.Error
+        get() = standbyPlayer.state.value.mediaStatus is MediaStatus.Error
 
     val standbyDurationMillis: Long?
         get() = standbyPlayer.mediaProperties.value?.durationMillis
