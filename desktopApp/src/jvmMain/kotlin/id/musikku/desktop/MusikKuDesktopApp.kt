@@ -761,18 +761,31 @@ fun MusikKuDesktopApp() {
     }
 
     val playPrevious: () -> Unit = {
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             if (partyState.controlsLocked) {
                 playbackNotice = "Kontrol pemutaran sedang dipegang host room."
             } else {
                 partyClient.previous()
             }
         } else {
-            lastPartyDisplayTrack = null
             val previous = queueController.previous()
             if (previous != null) {
                 refreshQueue()
-                playQueueItem(previous)
+                if (partyState.inParty && previous.source == PlaybackSource.YOUTUBE_MUSIC) {
+                    if (partyState.controlsLocked) {
+                        playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+                    } else {
+                        localPlaybackOverride = false
+                        partyClient.setTrack(
+                            PartyTrack(previous.sourceId, previous.title, previous.artist),
+                            positionMs = 0L,
+                            isPlaying = true,
+                        )
+                    }
+                } else {
+                    lastPartyDisplayTrack = null
+                    playQueueItem(previous)
+                }
             } else {
                 playbackNotice = "Belum ada lagu sebelumnya di riwayat."
             }
@@ -780,18 +793,31 @@ fun MusikKuDesktopApp() {
     }
 
     val playNext: () -> Unit = {
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             if (partyState.controlsLocked) {
                 playbackNotice = "Kontrol pemutaran sedang dipegang host room."
             } else {
                 partyClient.next()
             }
         } else {
-            lastPartyDisplayTrack = null
             val next = queueController.next(autoAdvance = false)
             if (next != null) {
                 refreshQueue()
-                playQueueItem(next)
+                if (partyState.inParty && next.source == PlaybackSource.YOUTUBE_MUSIC) {
+                    if (partyState.controlsLocked) {
+                        playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+                    } else {
+                        localPlaybackOverride = false
+                        partyClient.setTrack(
+                            PartyTrack(next.sourceId, next.title, next.artist),
+                            positionMs = 0L,
+                            isPlaying = true,
+                        )
+                    }
+                } else {
+                    lastPartyDisplayTrack = null
+                    playQueueItem(next)
+                }
             } else {
                 playbackNotice = "Tidak ada lagu berikutnya di antrian."
             }
@@ -799,7 +825,7 @@ fun MusikKuDesktopApp() {
     }
 
     val togglePlayback: () -> Unit = {
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             if (partyState.controlsLocked) {
                 playbackNotice = "Kontrol pemutaran sedang dipegang host room."
             } else {
@@ -813,7 +839,7 @@ fun MusikKuDesktopApp() {
     }
 
     val seekPlayback: (Long) -> Unit = { positionMs ->
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             if (partyState.controlsLocked) {
                 playbackNotice = "Kontrol pemutaran sedang dipegang host room."
             } else {
@@ -835,7 +861,7 @@ fun MusikKuDesktopApp() {
     }
 
     val openLocalFile: () -> Unit = {
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             playbackNotice = "File lokal hanya dapat diputar di luar Listen Together."
         } else {
             val file = chooseAudioFile()
