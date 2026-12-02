@@ -1,7 +1,6 @@
 package id.musikku.desktop.party
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -77,7 +76,7 @@ class DesktopPartyStore(
         try {
             Files.writeString(
                 temporary,
-                json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), payload),
+                payload.toString(),
                 StandardCharsets.UTF_8,
             )
             try {
