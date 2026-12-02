@@ -198,6 +198,14 @@ private val englishText = mapOf(
     "English" to "English",
     "Terjemahkan" to "Translate",
     "Ulangi" to "Translate again",
+    "Cari" to "Search",
+    "BERIKUTNYA" to "UP NEXT",
+    "Selesai" to "Done",
+    "Mengimpor" to "Importing",
+    "Pilih" to "Select",
+    "Putar" to "Play",
+    "Matikan" to "Turn off",
+    "Buka playlist" to "Open playlist",
     "Sleep Timer" to "Sleep Timer",
     "Tampilan" to "Appearance",
     "Animasi" to "Animation",
@@ -255,6 +263,7 @@ private val prefixTranslations = listOf(
     "Putar " to "Play ",
     "Hapus " to "Remove ",
     "Membaca " to "Reading ",
+    "Buka antrian, " to "Open queue, ",
 );
 
 internal fun translateDesktopText(value: String, language: DesktopLanguage): String {
