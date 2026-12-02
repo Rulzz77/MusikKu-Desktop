@@ -687,8 +687,10 @@ fun MusikKuDesktopApp() {
                     try {
                         var lastError: Exception? = null
                         for (attempt in 0..1) {
+                            var streamResolved = false
                             try {
                                 val stream = YouTubeMusicStreamResolver.resolve(item.sourceId)
+                                streamResolved = true
                                 audioEngine.openRemoteStream(stream.url, stream.headers)
                                 loadedQueueItemId = item.id
                                 currentFileName = item.title
@@ -702,10 +704,12 @@ fun MusikKuDesktopApp() {
                                 throw cancelled
                             } catch (error: Exception) {
                                 lastError = error
+                                // A resolver failure cannot be fixed by extracting the
+                                // exact same URL again. Retry only when MPV rejected a URL
+                                // that was successfully resolved and cached.
+                                if (!streamResolved || attempt == 1) throw error
                                 YouTubeMusicStreamResolver.invalidate(item.sourceId)
-                                if (attempt == 0) {
-                                    playbackNotice = "Link stream ditolak. Mencoba link baru..."
-                                }
+                                playbackNotice = "Pemutar menolak link stream. Mengambil link baru..."
                             }
                         }
                         lastError?.let { throw it }
