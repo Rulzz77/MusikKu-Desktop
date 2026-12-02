@@ -111,6 +111,8 @@ class DesktopPartyClient(
     private var socket: DefaultClientWebSocketSession? = null
 
     private var socketJob: Job? = null
+    private val outgoingMutex = kotlinx.coroutines.sync.Mutex()
+    private val pendingFrames = ArrayDeque<JsonObject>()
 
     val nickname: String get() = currentPreferences.nickname
     val customServerUrl: String get() = currentPreferences.customServerUrl
@@ -197,6 +199,7 @@ class DesktopPartyClient(
         val base = activeServer
         membershipToken = null
         activeServer = null
+        pendingFrames.clear()
         val previousSocket = socket
         socket = null
         socketJob?.cancel()
@@ -316,6 +319,7 @@ class DesktopPartyClient(
     }
 
     private fun adoptMembership(base: String, membership: PartyMembership) {
+        pendingFrames.clear()
         membershipToken = membership.token
         activeServer = base
         clock.reset()
@@ -352,6 +356,7 @@ class DesktopPartyClient(
                 ) {
                     val connectedSocket = this
                     socket = connectedSocket
+                    flushPendingFrames()
                     backoffMs = 1_000L
                     _state.update { it.copy(connection = PartyConnection.LIVE, error = null) }
                     coroutineScope {
@@ -532,7 +537,37 @@ class DesktopPartyClient(
 
     private fun sendJson(frame: JsonObject) {
         scope.launch {
-            runCatching { socket?.send(Frame.Text(frame.toString())) }
+            outgoingMutex.withLock {
+                val connectedSocket = socket
+                if (connectedSocket == null) {
+                    queuePendingFrame(frame)
+                } else {
+                    runCatching { connectedSocket.send(Frame.Text(frame.toString())) }
+                        .onFailure { queuePendingFrame(frame) }
+                }
+            }
+        }
+    }
+
+    private fun queuePendingFrame(frame: JsonObject) {
+        // The room is small and controls are compact. Bound the buffer so an
+        // offline desktop cannot accumulate unlimited commands while reconnecting.
+        if (pendingFrames.size >= MAX_PENDING_CONTROL_FRAMES) pendingFrames.removeFirst()
+        pendingFrames.addLast(frame)
+    }
+
+    private suspend fun flushPendingFrames() {
+        outgoingMutex.withLock {
+            val connectedSocket = socket ?: return
+            while (pendingFrames.isNotEmpty()) {
+                val frame = pendingFrames.removeFirst()
+                try {
+                    connectedSocket.send(Frame.Text(frame.toString()))
+                } catch (failure: Exception) {
+                    pendingFrames.addFirst(frame)
+                    throw failure
+                }
+            }
         }
     }
 
@@ -581,6 +616,7 @@ class DesktopPartyClient(
         private const val HTTP_TIMEOUT_MS = 15_000L
         private const val PING_INTERVAL_MS = 15_000L
         private const val REPORT_INTERVAL_MS = 10_000L
+        private const val MAX_PENDING_CONTROL_FRAMES = 64
 
         private fun newHttpClient(): HttpClient = HttpClient(OkHttp) {
             expectSuccess = false
