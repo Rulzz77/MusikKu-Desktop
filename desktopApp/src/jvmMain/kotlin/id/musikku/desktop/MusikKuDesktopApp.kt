@@ -1164,6 +1164,7 @@ fun MusikKuDesktopApp() {
     CompositionLocalProvider(
         LocalMusikKuPalette provides activePalette,
         LocalDesktopLanguage provides DesktopLanguage.fromStoredValue(appSettings.language),
+        LocalDesktopReduceMotion provides appSettings.reduceMotion,
     ) {
         MaterialTheme(colorScheme = activePalette.colorScheme) {
             Row(
@@ -1278,6 +1279,9 @@ fun MusikKuDesktopApp() {
                                             equalizerBands = bands,
                                         ),
                                     )
+                                },
+                                onReduceMotionChanged = { enabled ->
+                                    updateSettings(appSettings.copy(reduceMotion = enabled))
                                 },
                                 onCreateBackup = ::createLibraryBackup,
                                 onRestoreBackup = ::selectLibraryBackupToRestore,
@@ -2685,6 +2689,7 @@ private fun SettingsPage(
     onPreferencesChanged: (DesktopSettings) -> Unit,
     onAudioOutputDeviceChanged: (String) -> Boolean,
     onEqualizerSettingsChanged: (Boolean, List<Float>) -> Boolean,
+    onReduceMotionChanged: (Boolean) -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
 ) {
@@ -2727,12 +2732,29 @@ private fun SettingsPage(
                 }
             }
         }
-        SettingsGroup(
-            title = "Tampilan",
-            rows = listOf(
-                "Animasi" to "Preferensi pengurangan gerakan belum diaktifkan.",
-            ),
-        )
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Kurangi animasi", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        "Gunakan artwork statis dan hentikan scroll lirik yang halus. Crossfade audio tetap berjalan.",
+                        color = MutedText,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp,
+                    )
+                }
+                Switch(
+                    checked = preferences.reduceMotion,
+                    onCheckedChange = onReduceMotionChanged,
+                )
+            }
+        }
         Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
