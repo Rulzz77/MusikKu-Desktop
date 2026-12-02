@@ -112,6 +112,15 @@ internal class DesktopAudioEngine(
         applyVolumes()
     }
 
+    fun setCrossfadePlayback(playing: Boolean) {
+        if (!crossfadeActive) return
+        if (playing) {
+            if (!standbyPlayer.state.value.playWhenReady) standbyPlayer.play()
+        } else {
+            if (standbyPlayer.state.value.playWhenReady) standbyPlayer.pause()
+        }
+    }
+
     fun completeCrossfade(): Boolean {
         if (!crossfadeActive) return false
         val outgoingPlayer = player
