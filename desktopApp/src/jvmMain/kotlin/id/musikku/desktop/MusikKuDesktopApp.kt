@@ -350,6 +350,8 @@ fun MusikKuDesktopApp() {
             seededPartyCode = null
         } else if (partyState.playback.track != null) {
             seededPartyCode = code
+        } else if (localPlaybackOverride) {
+            seededPartyCode = code
         } else if (seededPartyCode != code && !partyState.controlsLocked) {
             val localTrack = queueSnapshot.current?.takeIf {
                 it.source == PlaybackSource.YOUTUBE_MUSIC && it.id == loadedQueueItemId
@@ -675,7 +677,7 @@ fun MusikKuDesktopApp() {
     }
 
     fun playOfflineAudio(track: OfflineTrack) {
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             playbackNotice = "File offline hanya dapat diputar di luar Listen Together."
             return
         }
@@ -700,6 +702,7 @@ fun MusikKuDesktopApp() {
             if (partyState.controlsLocked) {
                 playbackNotice = "Kontrol pemutaran sedang dipegang host room."
             } else {
+                localPlaybackOverride = false
                 partyClient.setTrack(track.toPartyTrack(), positionMs = 0L, isPlaying = true)
                 playbackNotice = "Meminta room memutar ${track.title}..."
             }
@@ -717,9 +720,15 @@ fun MusikKuDesktopApp() {
             when {
                 partyState.controlsLocked ->
                     playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+                sharedTrack == null && localPlaybackOverride && !track.localPath.isNullOrBlank() -> {
+                    val selectedTrack = queueController.play(track.toPlaybackQueueItem())
+                    refreshQueue()
+                    playQueueItem(selectedTrack)
+                }
                 sharedTrack == null ->
                     playbackNotice = "File lokal tidak dapat dibagikan ke room. Putar di luar Listen Together."
                 else -> {
+                    localPlaybackOverride = false
                     partyClient.setTrack(sharedTrack, positionMs = 0L, isPlaying = true)
                     playbackNotice = "Meminta room memutar ${track.title}..."
                 }
