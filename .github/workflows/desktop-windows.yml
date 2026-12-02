@@ -2,9 +2,9 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [main, feature/windows-audio-engine, feature/ytmusic-search, feature/youtube-streaming, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists]
+    branches: [main, feature/windows-audio-engine, feature/ytmusic-search, feature/youtube-streaming, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists, feature/spotify-public-playlist-import, feature/sleep-timer]
   pull_request:
-    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine, feature/ytmusic-search, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists]
+    branches: [main, feature/desktop-app-shell, feature/windows-audio-engine, feature/ytmusic-search, feature/local-playlists, feature/queue-playback-controller, feature/local-files-in-playlists, feature/sleep-timer]
   workflow_dispatch:
 
 permissions:
