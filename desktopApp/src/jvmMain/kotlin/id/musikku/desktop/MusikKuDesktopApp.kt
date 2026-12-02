@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,12 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -50,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,6 +85,12 @@ import id.musikku.desktop.search.MusicSearchEntry
 import id.musikku.desktop.search.MusicSearchFilter
 import id.musikku.desktop.search.YouTubeMusicSearchRepository
 import id.musikku.desktop.playback.YouTubeMusicStreamResolver
+import id.musikku.desktop.playback.PlaybackQueueController
+import id.musikku.desktop.playback.PlaybackQueueItem
+import id.musikku.desktop.playback.PlaybackQueueSnapshot
+import id.musikku.desktop.playback.PlaybackRepeatMode
+import id.musikku.desktop.playback.PlaybackSource
+import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
@@ -132,6 +146,10 @@ fun MusikKuDesktopApp() {
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val audioEngine = rememberDesktopAudioEngine()
     val scope = rememberCoroutineScope()
+    val queueController = remember { PlaybackQueueController() }
+    var queueRevision by remember { mutableStateOf(0) }
+    var showQueueDialog by rememberSaveable { mutableStateOf(false) }
+    val queueSnapshot = remember(queueRevision) { queueController.snapshot() }
 
     val libraryRepository = remember { DesktopLibraryRepository() }
     val initialLibrary = remember { runCatching { libraryRepository.load() } }
@@ -199,59 +217,131 @@ fun MusikKuDesktopApp() {
         return persistLibrary(playlists + newPlaylist)
     }
 
-    val playTrack: (MusicSearchEntry.Track) -> Unit = { track ->
-        currentFileName = track.title
-        playbackNotice = "Mengambil stream YouTube..."
-        scope.launch {
-            try {
-                var lastError: Exception? = null
-                for (attempt in 0..1) {
+    fun refreshQueue() {
+        queueRevision += 1
+    }
+
+    fun playQueueItem(item: PlaybackQueueItem) {
+        currentFileName = item.title
+        when (item.source) {
+            PlaybackSource.YOUTUBE_MUSIC -> {
+                playbackNotice = "Mengambil stream YouTube..."
+                scope.launch {
                     try {
-                        val stream = YouTubeMusicStreamResolver.resolve(track.videoId)
-                        audioEngine.openRemoteStream(stream.url, stream.headers)
-                        currentFileName = track.title
-                        playbackNotice = stream.bitrate
-                            ?.takeIf { it > 0 }
-                            ?.let { "YouTube Music · ${it / 1000} kbps" }
-                            ?: "YouTube Music"
-                        lastError = null
-                        break
+                        var lastError: Exception? = null
+                        for (attempt in 0..1) {
+                            try {
+                                val stream = YouTubeMusicStreamResolver.resolve(item.sourceId)
+                                audioEngine.openRemoteStream(stream.url, stream.headers)
+                                currentFileName = item.title
+                                playbackNotice = stream.bitrate
+                                    ?.takeIf { it > 0 }
+                                    ?.let { "YouTube Music · ${it / 1000} kbps" }
+                                    ?: "YouTube Music"
+                                lastError = null
+                                break
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                lastError = error
+                                YouTubeMusicStreamResolver.invalidate(item.sourceId)
+                                if (attempt == 0) {
+                                    playbackNotice = "Link stream ditolak. Mencoba link baru..."
+                                }
+                            }
+                        }
+                        lastError?.let { throw it }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        lastError = error
-                        YouTubeMusicStreamResolver.invalidate(track.videoId)
-                        if (attempt == 0) {
-                            playbackNotice = "Link stream ditolak. Mencoba link baru..."
-                        }
+                        playbackNotice = error.message ?: "Lagu tidak dapat diputar dari YouTube Music."
                     }
                 }
-                lastError?.let { throw it }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                playbackNotice = error.message ?: "Lagu tidak dapat diputar dari YouTube Music."
+            }
+            PlaybackSource.LOCAL_FILE -> {
+                val file = File(item.sourceId)
+                playbackNotice = "Membuka ${file.name}..."
+                scope.launch {
+                    try {
+                        audioEngine.openLocalFile(file)
+                        currentFileName = audioEngine.player.mediaProperties.value?.title
+                            ?.takeIf { it.isNotBlank() }
+                            ?: file.nameWithoutExtension
+                        playbackNotice = null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        playbackNotice = error.message ?: "Tidak dapat memutar file audio ini."
+                    }
+                }
             }
         }
+    }
+
+    val playTrack: (MusicSearchEntry.Track) -> Unit = { track ->
+        val selectedTrack = queueController.play(track.toPlaybackQueueItem())
+        refreshQueue()
+        playQueueItem(selectedTrack)
+    }
+
+    val enqueueTrack: (MusicSearchEntry.Track) -> Unit = { track ->
+        val added = queueController.enqueue(track.toPlaybackQueueItem())
+        if (added) {
+            refreshQueue()
+            playbackNotice = "${track.title} ditambahkan ke antrian."
+        } else {
+            playbackNotice = "${track.title} sudah ada di antrian."
+        }
+    }
+
+    val playPrevious: () -> Unit = {
+        val previous = queueController.previous()
+        if (previous != null) {
+            refreshQueue()
+            playQueueItem(previous)
+        } else {
+            playbackNotice = "Belum ada lagu sebelumnya di riwayat."
+        }
+    }
+
+    val playNext: () -> Unit = {
+        val next = queueController.next(autoAdvance = false)
+        if (next != null) {
+            refreshQueue()
+            playQueueItem(next)
+        } else {
+            playbackNotice = "Tidak ada lagu berikutnya di antrian."
+        }
+    }
+
+    val toggleShuffle: () -> Unit = {
+        queueController.toggleShuffle()
+        refreshQueue()
+    }
+
+    val cycleRepeat: () -> Unit = {
+        queueController.cycleRepeatMode()
+        refreshQueue()
     }
 
     val openLocalFile: () -> Unit = {
         val file = chooseAudioFile()
         if (file != null) {
-            currentFileName = file.nameWithoutExtension
-            playbackNotice = "Membuka ${file.name}..."
-            scope.launch {
-                try {
-                    audioEngine.openLocalFile(file)
-                    currentFileName = audioEngine.player.mediaProperties.value?.title
-                        ?.takeIf { it.isNotBlank() }
-                        ?: file.nameWithoutExtension
-                    playbackNotice = null
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    playbackNotice = error.message ?: "Tidak dapat memutar file audio ini."
-                }
+            val selectedTrack = queueController.play(file.toPlaybackQueueItem())
+            refreshQueue()
+            playQueueItem(selectedTrack)
+        }
+    }
+
+    val rootPlayerState by audioEngine.player.state.collectAsState()
+    LaunchedEffect(rootPlayerState.mediaStatus) {
+        if (rootPlayerState.mediaStatus == MediaStatus.Ended) {
+            val next = queueController.next(autoAdvance = true)
+            refreshQueue()
+            if (next != null) {
+                playQueueItem(next)
+            } else {
+                playbackNotice = "Antrian selesai."
             }
         }
     }
@@ -304,6 +394,7 @@ fun MusikKuDesktopApp() {
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
                                 onPlayTrack = playTrack,
+                                onEnqueueTrack = enqueueTrack,
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
                             )
                             Destination.Library -> LibraryPage(
@@ -334,6 +425,16 @@ fun MusikKuDesktopApp() {
                         engine = audioEngine,
                         fallbackTitle = currentFileName,
                         notice = playbackNotice,
+                        queueCount = queueSnapshot.queue.size,
+                        shuffleEnabled = queueSnapshot.shuffleEnabled,
+                        repeatMode = queueSnapshot.repeatMode,
+                        canPrevious = queueSnapshot.history.isNotEmpty(),
+                        canNext = queueSnapshot.canPlayNext,
+                        onPrevious = playPrevious,
+                        onNext = playNext,
+                        onToggleShuffle = toggleShuffle,
+                        onCycleRepeat = cycleRepeat,
+                        onOpenQueue = { showQueueDialog = true },
                         onOpenFile = openLocalFile,
                     )
                 }
@@ -347,6 +448,28 @@ fun MusikKuDesktopApp() {
                 onDismiss = { if (!showCreatePlaylist) trackToAddToPlaylist = null },
                 onCreatePlaylist = { showCreatePlaylist = true },
                 onAddToPlaylist = { playlistId -> addTrackToPlaylist(playlistId, track) },
+            )
+        }
+
+        if (showQueueDialog) {
+            PlaybackQueueDialog(
+                snapshot = queueSnapshot,
+                onDismiss = { showQueueDialog = false },
+                onPlayAt = { index ->
+                    val selectedTrack = queueController.playAt(index)
+                    if (selectedTrack != null) {
+                        refreshQueue()
+                        playQueueItem(selectedTrack)
+                        showQueueDialog = false
+                    }
+                },
+                onRemove = { itemId ->
+                    if (queueController.removeUpcoming(itemId)) refreshQueue()
+                },
+                onClearUpcoming = {
+                    queueController.clearUpcoming()
+                    refreshQueue()
+                },
             )
         }
 
@@ -737,6 +860,7 @@ private fun SearchPage(
     query: String,
     onQueryChange: (String) -> Unit,
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
+    onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
     onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
 ) {
     var selectedFilterName by rememberSaveable { mutableStateOf(MusicSearchFilter.SONGS.name) }
@@ -920,6 +1044,7 @@ private fun SearchPage(
                         type = "SONG",
                         icon = Icons.Default.MusicNote,
                         onPlay = { onPlayTrack(entry) },
+                        onEnqueue = { onEnqueueTrack(entry) },
                         onAddToPlaylist = { onAddTrackToPlaylist(entry) },
                         onOpen = { openResult("https://music.youtube.com/watch?v=${entry.videoId}") },
                     )
@@ -986,6 +1111,7 @@ private fun SearchResultRow(
     type: String,
     icon: ImageVector,
     onPlay: (() -> Unit)? = null,
+    onEnqueue: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
@@ -1022,6 +1148,11 @@ private fun SearchResultRow(
             if (onPlay != null) {
                 IconButton(onClick = onPlay) {
                     Icon(Icons.Default.PlayArrow, contentDescription = "Putar di MusikKu", tint = AccentPink)
+                }
+            }
+            if (onEnqueue != null) {
+                IconButton(onClick = onEnqueue) {
+                    Icon(Icons.Default.QueueMusic, contentDescription = "Tambahkan ke antrian", tint = AccentLilac)
                 }
             }
             if (onAddToPlaylist != null) {
@@ -1312,6 +1443,130 @@ private fun CreatePlaylistDialog(
 }
 
 @Composable
+private fun PlaybackQueueDialog(
+    snapshot: PlaybackQueueSnapshot,
+    onDismiss: () -> Unit,
+    onPlayAt: (Int) -> Unit,
+    onRemove: (String) -> Unit,
+    onClearUpcoming: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Antrian pemutaran", color = PrimaryText) },
+        text = {
+            Column(
+                modifier = Modifier.width(440.dp).heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Text(
+                    if (snapshot.upcoming.isEmpty()) "Tidak ada lagu berikutnya" else "${snapshot.upcoming.size} lagu berikutnya",
+                    color = MutedText,
+                    fontSize = 10.sp,
+                )
+
+                snapshot.current?.let { current ->
+                    Text("SEDANG DIPUTAR", color = AccentPink, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    PlaybackQueueRow(
+                        track = current,
+                        position = "▶",
+                        isCurrent = true,
+                        onPlay = { onPlayAt(0) },
+                        onRemove = null,
+                    )
+                }
+
+                if (snapshot.upcoming.isNotEmpty()) {
+                    Text("BERIKUTNYA", color = AccentLilac, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    snapshot.upcoming.forEachIndexed { index, track ->
+                        val queueIndex = snapshot.queue.indexOfFirst { it.id == track.id }
+                        PlaybackQueueRow(
+                            track = track,
+                            position = (index + 1).toString(),
+                            isCurrent = false,
+                            onPlay = { onPlayAt(queueIndex) },
+                            onRemove = { onRemove(track.id) },
+                        )
+                    }
+                } else if (snapshot.current == null) {
+                    Text("Antrian masih kosong. Tambahkan lagu dari hasil pencarian.", color = MutedText, fontSize = 11.sp)
+                }
+
+                if (snapshot.history.isNotEmpty()) {
+                    Text("RIWAYAT TERAKHIR", color = MutedText, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    snapshot.history.asReversed().take(8).forEachIndexed { index, track ->
+                        PlaybackQueueRow(
+                            track = track,
+                            position = (index + 1).toString(),
+                            isCurrent = false,
+                            onPlay = null,
+                            onRemove = null,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Selesai", color = AccentPink) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onClearUpcoming,
+                enabled = snapshot.upcoming.isNotEmpty(),
+            ) { Text("Bersihkan berikutnya", color = MutedText) }
+        },
+    )
+}
+
+@Composable
+private fun PlaybackQueueRow(
+    track: PlaybackQueueItem,
+    position: String,
+    isCurrent: Boolean,
+    onPlay: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+) {
+    Surface(
+        color = if (isCurrent) Color(0xFF342B3B) else RaisedSurface,
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text(position, color = if (isCurrent) AccentPink else MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    track.title,
+                    color = PrimaryText,
+                    fontSize = 10.sp,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOf(track.artist, track.durationText).filterNotNull().filter(String::isNotBlank).joinToString(" · "),
+                    color = MutedText,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            onPlay?.let { play ->
+                IconButton(onClick = play) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = "Putar lagu ini", tint = AccentPink)
+                }
+            }
+            onRemove?.let { remove ->
+                IconButton(onClick = remove) {
+                    Icon(Icons.Default.Delete, contentDescription = "Hapus dari antrian", tint = MutedText)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsPage() {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -1393,6 +1648,16 @@ private fun PlayerDock(
     engine: DesktopAudioEngine,
     fallbackTitle: String?,
     notice: String?,
+    queueCount: Int,
+    shuffleEnabled: Boolean,
+    repeatMode: PlaybackRepeatMode,
+    canPrevious: Boolean,
+    canNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onOpenQueue: () -> Unit,
     onOpenFile: () -> Unit,
 ) {
     val playerState by engine.player.state.collectAsState()
@@ -1497,6 +1762,9 @@ private fun PlayerDock(
                 IconButton(onClick = onOpenFile) {
                     Icon(Icons.Default.FolderOpen, contentDescription = "Buka file audio", tint = AccentLilac)
                 }
+                IconButton(onClick = onPrevious, enabled = canPrevious) {
+                    Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = if (canPrevious) AccentLilac else MutedText)
+                }
                 IconButton(onClick = { engine.togglePlayback() }, enabled = playerState.isMediaLoaded) {
                     Icon(
                         if (playerState.playWhenReady) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -1504,6 +1772,24 @@ private fun PlayerDock(
                         tint = if (playerState.isMediaLoaded) AccentPink else MutedText,
                         modifier = Modifier.size(24.dp),
                     )
+                }
+                IconButton(onClick = onNext, enabled = canNext) {
+                    Icon(Icons.Default.SkipNext, contentDescription = "Lagu berikutnya", tint = if (canNext) AccentLilac else MutedText)
+                }
+                IconButton(onClick = onToggleShuffle) {
+                    Icon(Icons.Default.Shuffle, contentDescription = "Acak antrian", tint = if (shuffleEnabled) AccentPink else MutedText)
+                }
+                IconButton(onClick = onCycleRepeat) {
+                    val repeatIcon = if (repeatMode == PlaybackRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
+                    val repeatLabel = when (repeatMode) {
+                        PlaybackRepeatMode.OFF -> "Ulangi mati"
+                        PlaybackRepeatMode.ALL -> "Ulangi antrian"
+                        PlaybackRepeatMode.ONE -> "Ulangi satu lagu"
+                    }
+                    Icon(repeatIcon, contentDescription = repeatLabel, tint = if (repeatMode == PlaybackRepeatMode.OFF) MutedText else AccentPink)
+                }
+                IconButton(onClick = onOpenQueue) {
+                    Icon(Icons.Default.QueueMusic, contentDescription = "Buka antrian, ${queueCount} lagu", tint = AccentLilac)
                 }
                 if (audioLevel != null) {
                     Icon(Icons.Default.VolumeUp, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
