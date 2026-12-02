@@ -367,8 +367,14 @@ fun MusikKuDesktopApp() {
                     positionMs = audioEngine.player.currentPositionMillis.value.coerceAtLeast(0L),
                     isPlaying = audioEngine.player.state.value.isPlaying,
                 )
-            } else if (queueSnapshot.current == null || queueSnapshot.current?.source == PlaybackSource.LOCAL_FILE) {
-                // Local files do not have a portable catalogue ID; leave the room empty.
+            } else if (queueSnapshot.current?.source == PlaybackSource.LOCAL_FILE &&
+                queueSnapshot.current?.id == loadedQueueItemId
+            ) {
+                // A local file has no portable catalogue ID. Keep it playing as
+                // a private override while the shared room remains independent.
+                localPlaybackOverride = true
+                seededPartyCode = code
+            } else if (queueSnapshot.current == null) {
                 seededPartyCode = code
             }
         }
