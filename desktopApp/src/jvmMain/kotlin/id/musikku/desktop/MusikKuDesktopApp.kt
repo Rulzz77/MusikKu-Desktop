@@ -91,6 +91,7 @@ import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.isLoadingOrBuffering
 import org.openani.mediamp.isMediaLoaded
 import id.musikku.desktop.search.MusicBrowseType
+import id.musikku.desktop.search.MusicMoodGenre
 import id.musikku.desktop.search.MusicSearchEntry
 import id.musikku.desktop.search.MusicMoodGenreSection
 import id.musikku.desktop.search.MusicSearchFilter
@@ -1901,6 +1902,7 @@ private fun ExplorePage(
 
         categoryIsLoading = true
         categoryLoadError = null
+        categoryEntries = emptyList()
         try {
             val page = YouTubeMusicSearchRepository.browseCategory(category.browseId, category.params)
             categoryEntries = page.entries
