@@ -105,6 +105,11 @@ internal class DesktopPartyPlaybackSynchronizer(
             reconcileJob = null
         }
 
+        // Android treats device-local files as a separate playback context:
+        // joining a room must not replace a file the user deliberately opened.
+        // Do not even apply sequence-driven pauses to this private playback.
+        if (isLocalFileOverride()) return
+
         // A new server sequence may represent a scheduled play/seek even when
         // the video ID and queue slot are unchanged. Pause at once, then wait
         // for the new server anchor after the clock is synchronized.
@@ -115,10 +120,6 @@ internal class DesktopPartyPlaybackSynchronizer(
             awaitingScheduledStart = true
             if (audioEngine.player.state.value.playWhenReady) audioEngine.player.pause()
         }
-
-        // Android treats device-local files as a separate playback context:
-        // joining a room must not replace a file the user deliberately opened.
-        if (isLocalFileOverride()) return
 
         val track = state.playback.track
         val key = partyTrackSyncKey(
