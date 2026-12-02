@@ -141,6 +141,7 @@ private val englishText = mapOf(
     "Reset flat" to "Reset to flat",
     "−12 hingga +12 dB · perubahan diterapkan ke kedua pemutar." to "−12 to +12 dB · changes apply to both players.",
     "Equalizer berhasil diterapkan." to "Equalizer applied.",
+    "Gain positif dapat menyebabkan clipping. Turunkan volume jika suara mulai pecah." to "Positive gain can cause clipping. Lower the volume if the sound starts to distort.",
     "Equalizer tidak dapat disimpan. Pengaturan sebelumnya dipulihkan." to "Equalizer could not be saved. Previous settings were restored.",
     "Equalizer tidak dapat diterapkan." to "Equalizer could not be applied.",
     "Equalizer tersimpan tidak dapat diterapkan. Equalizer dinonaktifkan." to "Saved equalizer settings could not be applied. Equalizer was disabled.",
