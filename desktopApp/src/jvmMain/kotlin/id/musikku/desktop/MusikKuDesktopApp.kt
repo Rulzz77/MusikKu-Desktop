@@ -97,6 +97,7 @@ import id.musikku.desktop.playback.PlaybackQueueItem
 import id.musikku.desktop.playback.PlaybackQueueSnapshot
 import id.musikku.desktop.playback.PlaybackRepeatMode
 import id.musikku.desktop.playback.PlaybackSource
+import id.musikku.desktop.playback.DesktopAutoMixMath
 import id.musikku.desktop.playback.SleepTimerController
 import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
