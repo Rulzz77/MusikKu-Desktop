@@ -290,6 +290,8 @@ private val indonesianText = mapOf(
     "Library" to "Koleksi",
     "Offline" to "Offline",
     "Settings" to "Pengaturan",
+    "Listen Together" to "Dengar Bareng",
+    "LISTEN WITH FRIENDS" to "DENGARKAN BERSAMA",
     "All" to "Semua",
     "Songs" to "Lagu",
     "Albums" to "Album",
