@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
@@ -114,6 +115,8 @@ import id.musikku.desktop.spotify.SpotifyPlaylistImporter
 import id.musikku.desktop.settings.DesktopSettings
 import id.musikku.desktop.settings.DesktopSettingsRepository
 import id.musikku.desktop.canvas.DesktopCanvasArtworkPlayer
+import id.musikku.desktop.party.DesktopPartyClient
+import id.musikku.desktop.party.DesktopPartyState
 import id.musikku.desktop.canvas.DesktopCanvasRepository
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -211,11 +214,19 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
     Spotify("Spotify Import", Icons.Default.PlaylistAdd, "PUBLIC PLAYLIST"),
     Library("Library", Icons.Default.Album, "YOUR COLLECTION"),
     Offline("Offline", Icons.Default.FolderOpen, "LOCAL AUDIO"),
+    ListenTogether("Listen Together", Icons.Default.Groups, "LISTEN WITH FRIENDS"),
     Settings("Settings", Icons.Default.Settings, "PREFERENCES"),
 }
 
 @Composable
 fun MusikKuDesktopApp() {
+    val partyClient = remember { DesktopPartyClient() }
+    val partyState by partyClient.state.collectAsState()
+
+    DisposableEffect(partyClient) {
+        onDispose { partyClient.close() }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             YouTubeMusicSearchRepository.close()
@@ -956,6 +967,10 @@ fun MusikKuDesktopApp() {
                                 onImportFiles = ::importOfflineAudio,
                                 onPlayTrack = ::playOfflineAudio,
                                 onRemoveTrack = ::removeOfflineAudio,
+                            )
+                            Destination.ListenTogether -> ListenTogetherPage(
+                                client = partyClient,
+                                state = partyState,
                             )
                             Destination.Settings -> SettingsPage(
                                 preferences = appSettings,
