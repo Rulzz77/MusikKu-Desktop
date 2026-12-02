@@ -32,6 +32,7 @@ data class DesktopSettings(
     val audioOutputDevice: String = "auto",
     val equalizerEnabled: Boolean = false,
     val equalizerBands: List<Float> = DesktopEqualizer.FLAT_GAINS,
+    val reduceMotion: Boolean = false,
 ) {
     fun validate(): DesktopSettings {
         require(preferredVolume.isFinite() && preferredVolume in 0f..1f) {
@@ -111,6 +112,7 @@ class DesktopSettingsRepository(
                 band.jsonPrimitive.floatOrNull
                     ?: error("Gain equalizer tidak valid di file pengaturan.")
             } ?: DesktopEqualizer.FLAT_GAINS,
+            reduceMotion = root.boolean("reduceMotion") ?: false,
         )
         return settings.validate()
     }
@@ -130,6 +132,7 @@ class DesktopSettingsRepository(
             put("audioOutputDevice", JsonPrimitive(settings.audioOutputDevice))
             put("equalizerEnabled", JsonPrimitive(settings.equalizerEnabled))
             put("equalizerBands", JsonArray(settings.equalizerBands.map { JsonPrimitive(it) }))
+            put("reduceMotion", JsonPrimitive(settings.reduceMotion))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent
