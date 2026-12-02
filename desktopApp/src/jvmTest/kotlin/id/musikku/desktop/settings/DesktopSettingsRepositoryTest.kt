@@ -31,6 +31,7 @@ class DesktopSettingsRepositoryTest {
                 startDestination = "Library",
                 autoPlayNext = false,
                 theme = DesktopSettings.LIGHT_THEME,
+                language = DesktopSettings.ENGLISH_LANGUAGE,
             )
 
             repository.save(expected)
@@ -90,6 +91,41 @@ class DesktopSettingsRepositoryTest {
         )
         assertFailsWith<IllegalArgumentException> {
             repository.save(DesktopSettings(theme = "Purple"))
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedLanguageWhenSaving() {
+        val repository = DesktopSettingsRepository(
+            Files.createTempDirectory("musikku-settings-language").resolve("settings.json"),
+        )
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(language = "fr"))
+        }
+    }
+
+    @Test
+    fun loadsExistingSettingsWithoutLanguageAsIndonesian() {
+        val directory = Files.createTempDirectory("musikku-settings-legacy-language")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":0.7,"startDestination":"Search","autoPlayNext":false,"theme":"Light"}""",
+            )
+
+            assertEquals(
+                DesktopSettings(
+                    preferredVolume = 0.7f,
+                    startDestination = "Search",
+                    autoPlayNext = false,
+                    theme = DesktopSettings.LIGHT_THEME,
+                    language = DesktopSettings.INDONESIAN_LANGUAGE,
+                ),
+                DesktopSettingsRepository(file).load(),
+            )
+        } finally {
+            directory.toFile().deleteRecursively()
         }
     }
 

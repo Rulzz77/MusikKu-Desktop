@@ -56,7 +56,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -682,7 +682,10 @@ fun MusikKuDesktopApp() {
         if (appSettings.theme == DesktopSettings.LIGHT_THEME) LightPalette else DarkPalette
     }
 
-    CompositionLocalProvider(LocalMusikKuPalette provides activePalette) {
+    CompositionLocalProvider(
+        LocalMusikKuPalette provides activePalette,
+        LocalDesktopLanguage provides DesktopLanguage.fromStoredValue(appSettings.language),
+    ) {
         MaterialTheme(colorScheme = activePalette.colorScheme) {
             Row(
             modifier = Modifier
@@ -2158,10 +2161,42 @@ private fun SettingsPage(
     ) {
         Text("Atur pengalaman Desktop", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text("Pengaturan akan disimpan secara terpisah dari aplikasi Android.", color = MutedText, fontSize = 11.sp)
+        Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Bahasa antarmuka", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "Pilih bahasa yang digunakan di seluruh tampilan aplikasi.",
+                    color = MutedText,
+                    fontSize = 10.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = preferences.language == DesktopSettings.INDONESIAN_LANGUAGE,
+                        onClick = {
+                            onPreferencesChanged(
+                                preferences.copy(language = DesktopSettings.INDONESIAN_LANGUAGE),
+                            )
+                        },
+                        label = { Text("Indonesia", fontSize = 10.sp) },
+                    )
+                    FilterChip(
+                        selected = preferences.language == DesktopSettings.ENGLISH_LANGUAGE,
+                        onClick = {
+                            onPreferencesChanged(
+                                preferences.copy(language = DesktopSettings.ENGLISH_LANGUAGE),
+                            )
+                        },
+                        label = { Text("English", fontSize = 10.sp) },
+                    )
+                }
+            }
+        }
         SettingsGroup(
             title = "Tampilan",
             rows = listOf(
-                "Bahasa antarmuka" to "Bahasa Indonesia; terjemahan global UI belum diaktifkan.",
                 "Animasi" to "Preferensi pengurangan gerakan belum diaktifkan.",
             ),
         )
