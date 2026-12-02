@@ -1323,25 +1323,42 @@ fun MusikKuDesktopApp() {
         }
 
         if (showQueueDialog) {
-            PlaybackQueueDialog(
-                snapshot = queueSnapshot,
-                onDismiss = { showQueueDialog = false },
-                onPlayAt = { index ->
-                    val selectedTrack = queueController.playAt(index)
-                    if (selectedTrack != null) {
+            if (partyState.inParty && !localPlaybackOverride) {
+                PartyQueueDialog(
+                    items = partyState.queue.items,
+                    currentIndex = partyState.playback.queueIndex,
+                    controlsLocked = partyState.controlsLocked,
+                    onSelect = { track ->
+                        if (partyState.controlsLocked) {
+                            playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+                        } else {
+                            partyClient.setTrack(track, positionMs = 0L, isPlaying = true)
+                            showQueueDialog = false
+                        }
+                    },
+                    onDismiss = { showQueueDialog = false },
+                )
+            } else {
+                PlaybackQueueDialog(
+                    snapshot = queueSnapshot,
+                    onDismiss = { showQueueDialog = false },
+                    onPlayAt = { index ->
+                        val selectedTrack = queueController.playAt(index)
+                        if (selectedTrack != null) {
+                            refreshQueue()
+                            playQueueItem(selectedTrack)
+                            showQueueDialog = false
+                        }
+                    },
+                    onRemove = { itemId ->
+                        if (queueController.removeUpcoming(itemId)) refreshQueue()
+                    },
+                    onClearUpcoming = {
+                        queueController.clearUpcoming()
                         refreshQueue()
-                        playQueueItem(selectedTrack)
-                        showQueueDialog = false
-                    }
-                },
-                onRemove = { itemId ->
-                    if (queueController.removeUpcoming(itemId)) refreshQueue()
-                },
-                onClearUpcoming = {
-                    queueController.clearUpcoming()
-                    refreshQueue()
-                },
-            )
+                    },
+                )
+            }
         }
 
         if (showCreatePlaylist) {
