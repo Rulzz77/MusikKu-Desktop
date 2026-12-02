@@ -73,14 +73,18 @@ internal class DesktopAudioEngine(
         player.playUri(file.toURI().toString(), playWhenReady = true)
     }
 
-    suspend fun openRemoteStream(url: String, headers: Map<String, String>) {
+    suspend fun openRemoteStream(
+        url: String,
+        headers: Map<String, String>,
+        playWhenReady: Boolean = true,
+    ) {
         abortCrossfade()
         require(url.startsWith("https://")) { "Stream audio harus menggunakan HTTPS." }
         require(url.length <= 16_384) { "Alamat stream terlalu panjang." }
         require(headers.size <= 24) { "Header stream tidak valid." }
         player.setMediaData(
             UriMediaData(url, headers),
-            playWhenReady = true,
+            playWhenReady = playWhenReady,
         )
     }
 
