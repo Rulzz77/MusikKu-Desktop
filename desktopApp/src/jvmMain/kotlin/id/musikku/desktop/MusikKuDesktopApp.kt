@@ -314,6 +314,7 @@ fun MusikKuDesktopApp() {
     var lastPartyDisplayTrack by remember { mutableStateOf<PlaybackQueueItem?>(null) }
     var queueRevision by remember { mutableStateOf(0) }
     var showQueueDialog by rememberSaveable { mutableStateOf(false) }
+    var seededPartyCode by remember { mutableStateOf<String?>(null) }
     val queueSnapshot = remember(queueRevision) { queueController.snapshot() }
     val activePartyTrack = partyState.playback.track?.toPlaybackQueueItem()
     val displayedTrack = if (partyState.inParty) {
@@ -332,6 +333,29 @@ fun MusikKuDesktopApp() {
         }
     }
     val lyricsPositionMs by audioEngine.player.currentPositionMillis.collectAsState()
+    LaunchedEffect(partyState.code, partyState.playback.track?.videoId) {
+        val code = partyState.code
+        if (code == null) {
+            seededPartyCode = null
+        } else if (partyState.playback.track != null) {
+            seededPartyCode = code
+        } else if (seededPartyCode != code && !partyState.controlsLocked) {
+            seededPartyCode = code
+            val localTrack = queueController.snapshot().current
+                ?.takeIf { it.id == loadedQueueItemId && it.source == PlaybackSource.YOUTUBE_MUSIC }
+            if (localTrack != null) {
+                partyClient.setTrack(
+                    track = PartyTrack(
+                        videoId = localTrack.sourceId,
+                        title = localTrack.title,
+                        artist = localTrack.artist,
+                    ),
+                    positionMs = audioEngine.player.currentPositionMillis.value.coerceAtLeast(0L),
+                    isPlaying = audioEngine.player.state.value.isPlaying,
+                )
+            }
+        }
+    }
     val sleepTimer = remember { SleepTimerController() }
     var sleepTimerRevision by remember { mutableStateOf(0) }
     var sleepTimerLabel by remember { mutableStateOf<String?>(null) }
@@ -1014,9 +1038,15 @@ fun MusikKuDesktopApp() {
         partyState.you?.isHost,
     ) {
         if (rootPlayerState.mediaStatus == MediaStatus.Ended && partyState.inParty) {
-            // Only the host advances automatically. Followers wait for the
-            // shared state so a slower local decoder cannot move the room back.
-            if (partyState.playback.autoplayEnabled && partyState.you?.isHost == true) {
+            if (sleepTimer.snapshot().afterTrack) {
+                sleepTimer.cancel()
+                sleepTimerRevision += 1
+                audioEngine.stop()
+                audioEngine.setVolume(userVolume)
+                playbackNotice = "Sleep timer selesai setelah lagu berakhir."
+            } else if (partyState.playback.autoplayEnabled && partyState.you?.isHost == true) {
+                // Only the host advances automatically. Followers wait for the
+                // shared state so a slower local decoder cannot move the room back.
                 partyClient.next()
             }
         } else if (
@@ -2811,6 +2841,10 @@ private fun PlayerDock(
     canNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onTogglePlayback: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+    partyActive: Boolean,
+    controlsLocked: Boolean,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -2872,11 +2906,11 @@ private fun PlayerDock(
                         val requested = seekPreview
                         val total = duration
                         if (requested != null && total != null && playerState.isMediaLoaded) {
-                            engine.seekTo((requested * total.toFloat()).toLong())
+                            onSeekTo((requested * total.toFloat()).toLong())
                         }
                         seekPreview = null
                     },
-                    enabled = playerState.isMediaLoaded && duration != null && duration > 0L,
+                    enabled = playerState.isMediaLoaded && duration != null && duration > 0L && !controlsLocked,
                     modifier = Modifier.weight(1f).height(20.dp),
                 )
                 Text(
@@ -2923,13 +2957,13 @@ private fun PlayerDock(
                     )
                 }
 
-                IconButton(onClick = onOpenFile) {
+                IconButton(onClick = onOpenFile, enabled = !partyActive) {
                     Icon(Icons.Default.FolderOpen, contentDescription = translateDesktopText("Buka file audio", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
                 IconButton(onClick = onPrevious, enabled = canPrevious) {
                     Icon(Icons.Default.SkipPrevious, contentDescription = translateDesktopText("Lagu sebelumnya", LocalDesktopLanguage.current), tint = if (canPrevious) AccentLilac else MutedText)
                 }
-                IconButton(onClick = { engine.togglePlayback() }, enabled = playerState.isMediaLoaded) {
+                IconButton(onClick = onTogglePlayback, enabled = playerState.isMediaLoaded && !controlsLocked) {
                     Icon(
                         if (playerState.playWhenReady) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = if (playerState.playWhenReady) "Pause" else "Play",
@@ -2940,10 +2974,10 @@ private fun PlayerDock(
                 IconButton(onClick = onNext, enabled = canNext) {
                     Icon(Icons.Default.SkipNext, contentDescription = translateDesktopText("Lagu berikutnya", LocalDesktopLanguage.current), tint = if (canNext) AccentLilac else MutedText)
                 }
-                IconButton(onClick = onToggleShuffle) {
+                IconButton(onClick = onToggleShuffle, enabled = !partyActive) {
                     Icon(Icons.Default.Shuffle, contentDescription = translateDesktopText("Acak antrian", LocalDesktopLanguage.current), tint = if (shuffleEnabled) AccentPink else MutedText)
                 }
-                IconButton(onClick = onCycleRepeat) {
+                IconButton(onClick = onCycleRepeat, enabled = !partyActive) {
                     val repeatIcon = if (repeatMode == PlaybackRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
                     val repeatLabel = when (repeatMode) {
                         PlaybackRepeatMode.OFF -> "Ulangi mati"
