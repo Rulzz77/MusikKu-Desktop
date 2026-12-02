@@ -19,12 +19,12 @@ This is a tracking document, not a claim that every Android feature already work
 | Canvas / artwork motion | Silent looping MPV surface; verified Apple Music, Tidal and community motion artwork; YouTube thumbnail fallback | Implemented in code; Windows hardware decode, loop, pause/resume and cache validation pending. Original Spotify Canvas session integration is not included yet |
 | Offline library and file management | Copy user-selected audio into app-managed storage; hash-based duplicate detection; play and remove managed copies | Implemented in code; Windows file operations, storage and playback validation pending. Online-stream downloads are not implemented |
 | AutoMix / crossfade | Optional equal-power 3–12 second crossfade using a preloaded second MPV player; previews and commits the exact selected queue item, including shuffle | Implemented in code; physical Windows overlap, stream prebuffer and rapid-skip/pause validation pending. Unknown/short incoming tracks and Repeat One use normal track transitions. Beat-aware mixing and equalizer remain planned |
-| Listen Together | Existing party protocol with desktop lifecycle handling | Anonymous HTTP/WebSocket room client and room-management UI implemented. Player controls route to the shared room; each Desktop resolves its own YouTube Music stream, prepares it paused, then applies server-clock position and scheduled start with drift correction. Personal queue/file override remains separate. Live Android↔Windows listening validation and QR join remain pending |
+| Listen Together | Existing party protocol with desktop lifecycle handling | Anonymous HTTP/WebSocket room client and room-management UI implemented. Player controls route to the shared room; each Desktop resolves its own YouTube Music stream, prepares it paused, then applies server-clock position and scheduled start with drift correction. Personal queue/file override remains separate. Android-compatible invite URL and room QR display are implemented; QR image-file import can prefill the room and its validated server. Live Android↔Windows listening validation and webcam QR capture remain pending |
 | Discord Rich Presence | Desktop Discord integration | Planned |
 | Audio output / USB DAC | Windows device enumeration and output engine | Planned |
 | Google Cast | Evaluate a Windows-compatible sender integration | Needs assessment |
-| QR join | Webcam scan or manual invite-code fallback | Planned |
-| Windows installer | EXE and MSI with MPV native runtime | Packaging validation in CI |
+| QR join | Android-compatible room QR, image import, and manual invite-code fallback | QR generation/share and PNG/JPG/BMP/GIF file import implemented. Direct webcam capture remains planned |
+| Windows installer | EXE and MSI with MPV native runtime | EXE/MSI packaging, output verification, and artifact upload passed on PR CI; physical install/upgrade/uninstall testing remains pending |
 
 ## Feature acceptance rule
 
