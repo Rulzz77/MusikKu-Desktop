@@ -83,8 +83,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.isLoadingOrBuffering
 import org.openani.mediamp.isMediaLoaded
@@ -410,14 +412,43 @@ fun MusikKuDesktopApp() {
     var trackToAddToPlaylist by remember { mutableStateOf<MusicSearchEntry.Track?>(null) }
     var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
 
-    fun updateSettings(updated: DesktopSettings, showFeedback: Boolean = true) {
-        runCatching {
+    fun updateSettings(updated: DesktopSettings, showFeedback: Boolean = true): Boolean {
+        return runCatching {
             settingsRepository.save(updated)
         }.onSuccess {
             appSettings = updated
             if (showFeedback) settingsNotice = "Pengaturan berhasil disimpan."
         }.onFailure { failure ->
             settingsNotice = "Pengaturan gagal disimpan: " + (failure.message ?: "kesalahan file")
+        }.isSuccess
+    }
+
+    // Restore a saved MPV output endpoint at startup. If a DAC was unplugged
+    // or its Windows device ID changed, return to the system default safely.
+    LaunchedEffect(audioEngine) {
+        val savedDevice = appSettings.audioOutputDevice
+        if (savedDevice != DesktopAudioOutputDevice.DEFAULT_ID) {
+            val restored = runCatching {
+                withContext(Dispatchers.IO) {
+                    audioEngine.setAudioOutputDevice(savedDevice)
+                }
+            }
+            if (restored.isFailure) {
+                val defaultApplied = runCatching {
+                    withContext(Dispatchers.IO) {
+                        audioEngine.setAudioOutputDevice(DesktopAudioOutputDevice.DEFAULT_ID)
+                    }
+                }.isSuccess
+                if (defaultApplied) {
+                    updateSettings(
+                        appSettings.copy(audioOutputDevice = DesktopAudioOutputDevice.DEFAULT_ID),
+                        showFeedback = false,
+                    )
+                    playbackNotice = "Perangkat audio tersimpan tidak tersedia. Output sistem digunakan kembali."
+                } else {
+                    playbackNotice = "Perangkat audio tersimpan tidak tersedia dan output sistem gagal diaktifkan."
+                }
+            }
         }
     }
 
@@ -1213,12 +1244,16 @@ fun MusikKuDesktopApp() {
                             )
                             Destination.Settings -> SettingsPage(
                                 preferences = appSettings,
+                                audioEngine = audioEngine,
                                 preferencesNotice = settingsNotice,
                                 backupNotice = backupNotice,
                                 onPreferencesChanged = { updated ->
                                     updateSettings(updated)
                                     userVolume = updated.preferredVolume
                                     audioEngine.setVolume(updated.preferredVolume * sleepFadeMultiplier)
+                                },
+                                onAudioOutputDeviceChanged = { deviceId ->
+                                    updateSettings(appSettings.copy(audioOutputDevice = deviceId))
                                 },
                                 onCreateBackup = ::createLibraryBackup,
                                 onRestoreBackup = ::selectLibraryBackupToRestore,
@@ -2620,9 +2655,11 @@ private fun formatStorageSize(bytes: Long): String {
 @Composable
 private fun SettingsPage(
     preferences: DesktopSettings,
+    audioEngine: DesktopAudioEngine,
     preferencesNotice: String?,
     backupNotice: String?,
     onPreferencesChanged: (DesktopSettings) -> Unit,
+    onAudioOutputDeviceChanged: (String) -> Boolean,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
 ) {
@@ -2696,6 +2733,11 @@ private fun SettingsPage(
                 }
             }
         }
+        AudioOutputSettingsCard(
+            engine = audioEngine,
+            selectedDeviceId = preferences.audioOutputDevice,
+            onDeviceSelected = onAudioOutputDeviceChanged,
+        )
         Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
