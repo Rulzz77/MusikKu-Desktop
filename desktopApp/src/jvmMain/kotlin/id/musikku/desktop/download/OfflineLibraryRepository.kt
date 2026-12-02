@@ -71,8 +71,9 @@ class OfflineLibraryRepository(
                 sha256 = item.requiredString("sha256"),
                 importedAtEpochMillis = item.requiredLong("importedAtEpochMillis"),
             )
-            require(resolveManagedPath(track.relativePath).startsWith(root)) {
-                "Lokasi file koleksi offline keluar dari folder aplikasi."
+            val managedFile = resolveManagedPath(track.relativePath)
+            require(managedFile.startsWith(root) && !Files.isSymbolicLink(managedFile)) {
+                "Lokasi file koleksi offline keluar dari folder aplikasi atau merupakan symbolic link."
             }
             require(track.sizeBytes >= 0L && SHA256_PATTERN.matches(track.sha256)) {
                 "Metadata file koleksi offline tidak valid."
@@ -195,7 +196,7 @@ class OfflineLibraryRepository(
     fun fileFor(track: OfflineTrack): Path {
         val target = resolveManagedPath(track.relativePath)
         require(target.startsWith(root)) { "Lokasi file offline tidak aman." }
-        require(Files.isRegularFile(target) && Files.isReadable(target)) {
+        require(!Files.isSymbolicLink(target) && Files.isRegularFile(target) && Files.isReadable(target)) {
             "File offline tidak ditemukan. File mungkin telah dihapus dari folder aplikasi."
         }
         return target
@@ -251,11 +252,21 @@ class OfflineLibraryRepository(
 
     private fun resolveManagedPath(relativePath: String): Path {
         val relative = Path.of(relativePath)
-        require(!relative.isAbsolute && relativePath.isNotBlank()) {
-            "Lokasi file offline harus relatif terhadap folder aplikasi."
+        require(
+            !relative.isAbsolute &&
+                relativePath.isNotBlank() &&
+                relative.nameCount == 1 &&
+                relative.fileName.toString() == relativePath,
+        ) {
+            "Lokasi file offline harus berupa nama file langsung di folder aplikasi."
         }
         val resolved = root.resolve(relative).normalize()
-        require(resolved.startsWith(root)) { "Lokasi file offline keluar dari folder aplikasi." }
+        require(resolved.startsWith(root) && resolved != root) {
+            "Lokasi file offline keluar dari folder aplikasi."
+        }
+        require(!Files.isSymbolicLink(resolved)) {
+            "File koleksi offline tidak boleh berupa symbolic link."
+        }
         return resolved
     }
 
