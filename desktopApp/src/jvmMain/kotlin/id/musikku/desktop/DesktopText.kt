@@ -268,7 +268,6 @@ private val prefixTranslations = listOf(
     "Putar " to "Play ",
     "Hapus " to "Remove ",
     "Membaca " to "Reading ",
-    "Buka antrian, " to "Open queue, ",
 );
 
 private val indonesianText = mapOf(
