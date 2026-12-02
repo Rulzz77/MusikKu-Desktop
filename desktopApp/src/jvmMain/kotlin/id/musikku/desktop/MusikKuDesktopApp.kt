@@ -2515,7 +2515,7 @@ private fun PlayerDock(
                         PlaybackRepeatMode.ALL -> "Ulangi antrian"
                         PlaybackRepeatMode.ONE -> "Ulangi satu lagu"
                     }
-                    Icon(repeatIcon, contentDescription = repeatLabel, tint = if (repeatMode == PlaybackRepeatMode.OFF) MutedText else AccentPink)
+                    Icon(repeatIcon, contentDescription = translateDesktopText(repeatLabel, LocalDesktopLanguage.current), tint = if (repeatMode == PlaybackRepeatMode.OFF) MutedText else AccentPink)
                 }
                 IconButton(onClick = onOpenQueue) {
                     Icon(Icons.Default.QueueMusic, contentDescription = translateDesktopText("Buka antrian, ${queueCount} lagu", LocalDesktopLanguage.current), tint = AccentLilac)
@@ -2529,7 +2529,8 @@ private fun PlayerDock(
                 IconButton(onClick = onOpenSleepTimer) {
                     Icon(
                         Icons.Default.Timer,
-                        contentDescription = sleepTimerLabel?.let { "Sleep timer aktif: " + it } ?: "Atur sleep timer",
+                        contentDescription = sleepTimerLabel?.let { translateDesktopText("Sleep timer aktif: " + it, LocalDesktopLanguage.current) }
+                            ?: translateDesktopText("Atur sleep timer", LocalDesktopLanguage.current),
                         tint = if (sleepTimerLabel != null) AccentPink else AccentLilac,
                     )
                 }
