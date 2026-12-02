@@ -198,6 +198,19 @@ private val englishText = mapOf(
     "English" to "English",
     "Terjemahkan" to "Translate",
     "Ulangi" to "Translate again",
+    "Dijeda" to "Paused",
+    "Mengambil stream YouTube..." to "Getting the YouTube stream...",
+    "Setelah lagu" to "After the current track",
+    "Atur sleep timer" to "Set sleep timer",
+    "Simpan" to "Save",
+    "Cari" to "Search",
+    "BERIKUTNYA" to "UP NEXT",
+    "Selesai" to "Done",
+    "Mengimpor" to "Importing",
+    "Pilih" to "Select",
+    "Putar" to "Play",
+    "Matikan" to "Turn off",
+    "Buka playlist" to "Open playlist",
     "Sleep Timer" to "Sleep Timer",
     "Tampilan" to "Appearance",
     "Animasi" to "Animation",
@@ -257,8 +270,35 @@ private val prefixTranslations = listOf(
     "Membaca " to "Reading ",
 );
 
+private val indonesianText = mapOf(
+    "DESKTOP EDITION" to "EDISI DESKTOP",
+    "WORKSPACE" to "RUANG KERJA",
+    "YOUR MUSIC, YOUR SPACE" to "MUSIKMU, RUANGMU",
+    "Lyrics & translation" to "Lirik & terjemahan",
+    "Canvas & artwork" to "Canvas & visual",
+    "Queue & AutoMix" to "Antrian & AutoMix",
+    "Download" to "Unduhan",
+    "Home" to "Beranda",
+    "Explore" to "Jelajahi",
+    "Search" to "Cari",
+    "Lyrics" to "Lirik",
+    "Spotify Import" to "Impor Spotify",
+    "Library" to "Koleksi",
+    "Offline" to "Offline",
+    "Settings" to "Pengaturan",
+    "All" to "Semua",
+    "Songs" to "Lagu",
+    "Albums" to "Album",
+    "Artists" to "Artis",
+    "Playlists" to "Playlist",
+    "Dark" to "Gelap",
+    "Light" to "Terang",
+    "Play" to "Putar",
+    "Pause" to "Jeda",
+)
+
 internal fun translateDesktopText(value: String, language: DesktopLanguage): String {
-    if (language == DesktopLanguage.INDONESIAN) return value
+    if (language == DesktopLanguage.INDONESIAN) return indonesianText[value] ?: value
     englishText[value]?.let { return it }
 
     for ((source, target) in prefixTranslations) {

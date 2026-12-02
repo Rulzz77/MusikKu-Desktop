@@ -1575,21 +1575,21 @@ private fun SearchResultRow(
             }
             if (onPlay != null) {
                 IconButton(onClick = onPlay) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Putar di MusikKu", tint = AccentPink)
+                    Icon(Icons.Default.PlayArrow, contentDescription = translateDesktopText("Putar di MusikKu", LocalDesktopLanguage.current), tint = AccentPink)
                 }
             }
             if (onEnqueue != null) {
                 IconButton(onClick = onEnqueue) {
-                    Icon(Icons.Default.QueueMusic, contentDescription = "Tambahkan ke antrian", tint = AccentLilac)
+                    Icon(Icons.Default.QueueMusic, contentDescription = translateDesktopText("Tambahkan ke antrian", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
             }
             if (onAddToPlaylist != null) {
                 IconButton(onClick = onAddToPlaylist) {
-                    Icon(Icons.Default.PlaylistAdd, contentDescription = "Tambahkan ke playlist", tint = AccentLilac)
+                    Icon(Icons.Default.PlaylistAdd, contentDescription = translateDesktopText("Tambahkan ke playlist", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
             }
             IconButton(onClick = onOpen) {
-                Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
+                Icon(Icons.Default.OpenInNew, contentDescription = translateDesktopText("Buka di YouTube Music", LocalDesktopLanguage.current), tint = MutedText)
             }
         }
     }
@@ -1666,7 +1666,7 @@ private fun LibraryPage(
         if (selectedPlaylist != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 IconButton(onClick = { selectedPlaylistId = null }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke playlist", tint = AccentLilac)
+                    Icon(Icons.Default.ArrowBack, contentDescription = translateDesktopText("Kembali ke playlist", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(selectedPlaylist.name, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 19.sp)
@@ -1676,7 +1676,7 @@ private fun LibraryPage(
                     onDeletePlaylist(selectedPlaylist.id)
                     selectedPlaylistId = null
                 }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Hapus playlist", tint = MutedText)
+                    Icon(Icons.Default.Delete, contentDescription = translateDesktopText("Hapus playlist", LocalDesktopLanguage.current), tint = MutedText)
                 }
             }
 
@@ -1727,15 +1727,15 @@ private fun LibraryPage(
                                 )
                             }
                             IconButton(onClick = { onPlayTrack(track) }) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Putar lagu", tint = AccentPink)
+                                Icon(Icons.Default.PlayArrow, contentDescription = translateDesktopText("Putar lagu", LocalDesktopLanguage.current), tint = AccentPink)
                             }
                             track.videoId?.let { videoId ->
                                 IconButton(onClick = onOpenTrackInBrowser(videoId)) {
-                                    Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
+                                    Icon(Icons.Default.OpenInNew, contentDescription = translateDesktopText("Buka di YouTube Music", LocalDesktopLanguage.current), tint = MutedText)
                                 }
                             }
                             IconButton(onClick = { onRemoveTrack(selectedPlaylist.id, track.stableId) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Hapus lagu dari playlist", tint = MutedText)
+                                Icon(Icons.Default.Delete, contentDescription = translateDesktopText("Hapus lagu dari playlist", LocalDesktopLanguage.current), tint = MutedText)
                             }
                         }
                     }
@@ -1783,7 +1783,7 @@ private fun LibraryPage(
                             Text(playlist.name, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${playlist.tracks.size} lagu · playlist lokal", color = MutedText, fontSize = 10.sp)
                         }
-                        Icon(Icons.Default.OpenInNew, contentDescription = "Buka playlist", tint = MutedText, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Default.OpenInNew, contentDescription = translateDesktopText("Buka playlist", LocalDesktopLanguage.current), tint = MutedText, modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -1997,12 +1997,12 @@ private fun PlaybackQueueRow(
             }
             onPlay?.let { play ->
                 IconButton(onClick = play) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Putar lagu ini", tint = AccentPink)
+                    Icon(Icons.Default.PlayArrow, contentDescription = translateDesktopText("Putar lagu ini", LocalDesktopLanguage.current), tint = AccentPink)
                 }
             }
             onRemove?.let { remove ->
                 IconButton(onClick = remove) {
-                    Icon(Icons.Default.Delete, contentDescription = "Hapus dari antrian", tint = MutedText)
+                    Icon(Icons.Default.Delete, contentDescription = translateDesktopText("Hapus dari antrian", LocalDesktopLanguage.current), tint = MutedText)
                 }
             }
         }
@@ -2119,10 +2119,10 @@ private fun OfflineLibraryPage(
                             )
                         }
                         IconButton(onClick = { onPlayTrack(track) }) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Putar " + track.title, tint = AccentPink)
+                            Icon(Icons.Default.PlayArrow, contentDescription = translateDesktopText("Putar ", LocalDesktopLanguage.current) + track.title, tint = AccentPink)
                         }
                         IconButton(onClick = { onRemoveTrack(track) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Hapus " + track.title, tint = MutedText)
+                            Icon(Icons.Default.Delete, contentDescription = translateDesktopText("Hapus ", LocalDesktopLanguage.current) + track.title, tint = MutedText)
                         }
                     }
                 }
@@ -2489,10 +2489,10 @@ private fun PlayerDock(
                 }
 
                 IconButton(onClick = onOpenFile) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = "Buka file audio", tint = AccentLilac)
+                    Icon(Icons.Default.FolderOpen, contentDescription = translateDesktopText("Buka file audio", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
                 IconButton(onClick = onPrevious, enabled = canPrevious) {
-                    Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = if (canPrevious) AccentLilac else MutedText)
+                    Icon(Icons.Default.SkipPrevious, contentDescription = translateDesktopText("Lagu sebelumnya", LocalDesktopLanguage.current), tint = if (canPrevious) AccentLilac else MutedText)
                 }
                 IconButton(onClick = { engine.togglePlayback() }, enabled = playerState.isMediaLoaded) {
                     Icon(
@@ -2503,10 +2503,10 @@ private fun PlayerDock(
                     )
                 }
                 IconButton(onClick = onNext, enabled = canNext) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "Lagu berikutnya", tint = if (canNext) AccentLilac else MutedText)
+                    Icon(Icons.Default.SkipNext, contentDescription = translateDesktopText("Lagu berikutnya", LocalDesktopLanguage.current), tint = if (canNext) AccentLilac else MutedText)
                 }
                 IconButton(onClick = onToggleShuffle) {
-                    Icon(Icons.Default.Shuffle, contentDescription = "Acak antrian", tint = if (shuffleEnabled) AccentPink else MutedText)
+                    Icon(Icons.Default.Shuffle, contentDescription = translateDesktopText("Acak antrian", LocalDesktopLanguage.current), tint = if (shuffleEnabled) AccentPink else MutedText)
                 }
                 IconButton(onClick = onCycleRepeat) {
                     val repeatIcon = if (repeatMode == PlaybackRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
@@ -2515,13 +2515,13 @@ private fun PlayerDock(
                         PlaybackRepeatMode.ALL -> "Ulangi antrian"
                         PlaybackRepeatMode.ONE -> "Ulangi satu lagu"
                     }
-                    Icon(repeatIcon, contentDescription = repeatLabel, tint = if (repeatMode == PlaybackRepeatMode.OFF) MutedText else AccentPink)
+                    Icon(repeatIcon, contentDescription = translateDesktopText(repeatLabel, LocalDesktopLanguage.current), tint = if (repeatMode == PlaybackRepeatMode.OFF) MutedText else AccentPink)
                 }
                 IconButton(onClick = onOpenQueue) {
-                    Icon(Icons.Default.QueueMusic, contentDescription = "Buka antrian, ${queueCount} lagu", tint = AccentLilac)
+                    Icon(Icons.Default.QueueMusic, contentDescription = translateDesktopText("Buka antrian, ${queueCount} lagu", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
                 IconButton(onClick = onOpenLyrics) {
-                    Icon(Icons.Default.MusicNote, contentDescription = "Buka lirik", tint = AccentLilac)
+                    Icon(Icons.Default.MusicNote, contentDescription = translateDesktopText("Buka lirik", LocalDesktopLanguage.current), tint = AccentLilac)
                 }
                 if (sleepTimerLabel != null) {
                     Text(sleepTimerLabel, color = AccentPink, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
@@ -2529,7 +2529,8 @@ private fun PlayerDock(
                 IconButton(onClick = onOpenSleepTimer) {
                     Icon(
                         Icons.Default.Timer,
-                        contentDescription = sleepTimerLabel?.let { "Sleep timer aktif: " + it } ?: "Atur sleep timer",
+                        contentDescription = sleepTimerLabel?.let { translateDesktopText("Sleep timer aktif: " + it, LocalDesktopLanguage.current) }
+                            ?: translateDesktopText("Atur sleep timer", LocalDesktopLanguage.current),
                         tint = if (sleepTimerLabel != null) AccentPink else AccentLilac,
                     )
                 }
