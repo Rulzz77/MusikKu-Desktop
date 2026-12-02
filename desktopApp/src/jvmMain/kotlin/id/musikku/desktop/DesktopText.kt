@@ -28,6 +28,9 @@ enum class DesktopLanguage(val storageValue: String) {
 
 internal val LocalDesktopLanguage = staticCompositionLocalOf { DesktopLanguage.INDONESIAN }
 
+/** True when decorative motion should be replaced with static presentation. */
+internal val LocalDesktopReduceMotion = staticCompositionLocalOf { false }
+
 /**
  * A single translation layer for every Compose text label in the Desktop UI.
  * The Indonesian strings remain the source of truth so older data and fallback
