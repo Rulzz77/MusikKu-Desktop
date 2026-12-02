@@ -122,6 +122,14 @@ internal fun AudioOutputSettingsCard(
                 }
             }
 
+            if (!loading && devices.size == 1 && devices.single().id == DesktopAudioOutputDevice.DEFAULT_ID) {
+                Text(
+                    "MPV hanya melaporkan perangkat output sistem utama. Sambungkan USB DAC lalu tekan Muat ulang.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                )
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.layout.Box {
                     Button(
