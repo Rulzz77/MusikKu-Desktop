@@ -95,6 +95,7 @@ class DesktopPartyClient(
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val preferences = store.load()
+    @Volatile
     private val defaultServer = PartyServerUrl.normalize(defaultServerUrl)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -112,12 +113,12 @@ class DesktopPartyClient(
 
     private var socketJob: Job? = null
 
-    val nickname: String get() = preferences.nickname
-    val customServerUrl: String get() = preferences.customServerUrl
-    val deviceId: String get() = preferences.deviceId
+    val nickname: String get() = currentPreferences.nickname
+    val customServerUrl: String get() = currentPreferences.customServerUrl
+    val deviceId: String get() = currentPreferences.deviceId
 
     fun setNickname(value: String) {
-        val next = preferences.copy(nickname = value.trim().take(DesktopPartyStore.MAX_NICKNAME_LENGTH))
+        val next = currentPreferences.copy(nickname = value.trim().take(DesktopPartyStore.MAX_NICKNAME_LENGTH))
         store.save(next)
         // Keep the in-memory snapshot in sync with the persisted preference.
         currentPreferences = next
@@ -310,7 +311,7 @@ class DesktopPartyClient(
         val id = currentPreferences.deviceId
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("anonymous:$id".toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         val name = currentPreferences.nickname.trim().ifBlank { "Listener" }
         return digest.take(32) to name
     }
@@ -350,7 +351,8 @@ class DesktopPartyClient(
                     urlString = "$wsBase/ws/parties/$code",
                     request = { header(HttpHeaders.Authorization, "Bearer $token") },
                 ) {
-                    socket = this
+                    val connectedSocket = this
+                    socket = connectedSocket
                     backoffMs = 1_000L
                     _state.update { it.copy(connection = PartyConnection.LIVE, error = null) }
                     coroutineScope {
@@ -363,7 +365,7 @@ class DesktopPartyClient(
                         } finally {
                             pingJob.cancel()
                             reportJob.cancel()
-                            if (socket === this@webSocket) socket = null
+                            if (socket === connectedSocket) socket = null
                         }
                     }
                 }
@@ -463,7 +465,7 @@ class DesktopPartyClient(
                 } ?: return
                 var queueOutOfDate = false
                 _state.update { current ->
-                    if (playback.seq < current.playback.seq) {
+                    if (playback.seq <= current.playback.seq) {
                         current
                     } else {
                         queueOutOfDate = playback.queueSeq != current.queue.seq
@@ -549,7 +551,7 @@ class DesktopPartyClient(
                 HttpMethod.Post -> http.post(url) {
                     contentType(ContentType.Application.Json)
                     token?.let { header(HttpHeaders.Authorization, "Bearer $it") }
-                    body?.let(::setBody)
+                    if (body != null) setBody(body)
                 }
                 else -> error("Metode HTTP tidak didukung.")
             }
