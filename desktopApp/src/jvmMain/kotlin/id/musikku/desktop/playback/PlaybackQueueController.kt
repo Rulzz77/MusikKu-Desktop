@@ -100,6 +100,27 @@ class PlaybackQueueController(
     }
 
     /**
+     * Previews the deterministic next track for an automatic crossfade.
+     * Shuffle and Repeat One are excluded because selecting a preview must not
+     * consume randomness or change the current repeat behavior.
+     */
+    fun nextForCrossfadePreview(): PlaybackQueueItem? {
+        if (shuffleEnabled || repeatMode == PlaybackRepeatMode.ONE) return null
+        val current = current() ?: return null
+        queue.firstOrNull { it.id != current.id }?.let { return it }
+        if (repeatMode == PlaybackRepeatMode.ALL) {
+            return history.firstOrNull { it.id != current.id }
+        }
+        return null
+    }
+
+    /** Advances only when the prepared crossfade item is still the queue's next item. */
+    fun advanceToCrossfadeItem(expectedItemId: String): PlaybackQueueItem? {
+        if (nextForCrossfadePreview()?.id != expectedItemId) return null
+        return next(autoAdvance = true)?.takeIf { it.id == expectedItemId }
+    }
+
+    /**
      * Advances to the next item. Automatic advancement honors Repeat One;
      * a manual Next always skips to another queued item when one exists.
      */
