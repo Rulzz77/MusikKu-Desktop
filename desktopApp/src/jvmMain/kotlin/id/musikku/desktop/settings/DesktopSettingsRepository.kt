@@ -24,6 +24,8 @@ data class DesktopSettings(
     val autoPlayNext: Boolean = true,
     val theme: String = DARK_THEME,
     val language: String = INDONESIAN_LANGUAGE,
+    val autoMixEnabled: Boolean = false,
+    val crossfadeSeconds: Int = 6,
 ) {
     fun validate(): DesktopSettings {
         require(preferredVolume.isFinite() && preferredVolume in 0f..1f) {
@@ -38,6 +40,9 @@ data class DesktopSettings(
         require(language in SUPPORTED_LANGUAGES) {
             "Bahasa aplikasi yang dipilih belum didukung."
         }
+        require(crossfadeSeconds in MIN_CROSSFADE_SECONDS..MAX_CROSSFADE_SECONDS) {
+            "Durasi crossfade harus berada di antara 3 dan 12 detik."
+        }
         return this
     }
 
@@ -48,6 +53,8 @@ data class DesktopSettings(
         const val INDONESIAN_LANGUAGE = "id"
         const val ENGLISH_LANGUAGE = "en"
         val SUPPORTED_LANGUAGES = setOf(INDONESIAN_LANGUAGE, ENGLISH_LANGUAGE)
+        const val MIN_CROSSFADE_SECONDS = 3
+        const val MAX_CROSSFADE_SECONDS = 12
         val SUPPORTED_DESTINATIONS = setOf(HOME_DESTINATION, "Search", "Library")
         val SUPPORTED_THEMES = setOf(DARK_THEME, LIGHT_THEME)
     }
@@ -85,6 +92,8 @@ class DesktopSettingsRepository(
                 ?: error("Preferensi auto-next tidak valid di file pengaturan."),
             theme = root.string("theme") ?: DesktopSettings.DARK_THEME,
             language = root.string("language") ?: DesktopSettings.INDONESIAN_LANGUAGE,
+            autoMixEnabled = root.boolean("autoMixEnabled") ?: false,
+            crossfadeSeconds = root.int("crossfadeSeconds") ?: 6,
         )
         return settings.validate()
     }
@@ -99,6 +108,8 @@ class DesktopSettingsRepository(
             put("autoPlayNext", JsonPrimitive(settings.autoPlayNext))
             put("theme", JsonPrimitive(settings.theme))
             put("language", JsonPrimitive(settings.language))
+            put("autoMixEnabled", JsonPrimitive(settings.autoMixEnabled))
+            put("crossfadeSeconds", JsonPrimitive(settings.crossfadeSeconds))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent
