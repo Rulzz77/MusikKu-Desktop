@@ -8,11 +8,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Channel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
@@ -165,7 +161,7 @@ internal object DesktopCanvasRepository {
         repeat(requests.size) {
             val candidate = channel.receive()
             if (candidate != null && candidate.matches(title, artist, album)) {
-                jobs.forEach(Job::cancel)
+                jobs.forEach { it.cancel() }
                 channel.close()
                 return@supervisorScope candidate
             }
