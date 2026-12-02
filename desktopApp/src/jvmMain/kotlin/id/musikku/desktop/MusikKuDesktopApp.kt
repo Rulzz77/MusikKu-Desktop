@@ -112,6 +112,8 @@ import id.musikku.desktop.spotify.SpotifyImportPage
 import id.musikku.desktop.spotify.SpotifyPlaylistImporter
 import id.musikku.desktop.settings.DesktopSettings
 import id.musikku.desktop.settings.DesktopSettingsRepository
+import id.musikku.desktop.canvas.DesktopCanvasArtworkPlayer
+import id.musikku.desktop.canvas.DesktopCanvasRepository
 import java.util.UUID
 import java.awt.Desktop
 import java.net.URI
@@ -219,6 +221,7 @@ fun MusikKuDesktopApp() {
             SpotifyPlaylistImporter.close()
             DesktopLyricsRepository.close()
             DesktopLyricsTranslation.close()
+            DesktopCanvasRepository.close()
         }
     }
 
@@ -792,6 +795,7 @@ fun MusikKuDesktopApp() {
 
                     PlayerDock(
                         engine = audioEngine,
+                        currentTrack = queueSnapshot.current,
                         fallbackTitle = currentFileName,
                         notice = playbackNotice,
                         queueCount = queueSnapshot.queue.size,
@@ -2362,6 +2366,7 @@ private fun SettingsGroup(
 @Composable
 private fun PlayerDock(
     engine: DesktopAudioEngine,
+    currentTrack: PlaybackQueueItem?,
     fallbackTitle: String?,
     notice: String?,
     queueCount: Int,
@@ -2452,12 +2457,16 @@ private fun PlayerDock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                Box(
-                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(ElevatedSurface),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(20.dp))
-                }
+                DesktopCanvasArtworkPlayer(
+                    trackKey = currentTrack
+                        ?.takeIf { it.source == PlaybackSource.YOUTUBE_MUSIC }
+                        ?.sourceId,
+                    title = currentTrack?.title,
+                    artist = currentTrack?.artist,
+                    isPlaying = playerState.isPlaying,
+                    fallbackImageUrl = currentTrack?.artworkUrl,
+                    modifier = Modifier.size(54.dp),
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp),

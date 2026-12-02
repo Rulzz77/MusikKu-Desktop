@@ -23,6 +23,7 @@ data class PlaybackQueueItem(
     val durationText: String?,
     val source: PlaybackSource,
     val sourceId: String,
+    val artworkUrl: String? = null,
 )
 
 data class PlaybackQueueSnapshot(
@@ -235,6 +236,18 @@ class PlaybackQueueController(
     }
 }
 
+private fun isSafeArtworkImageUrlForQueue(raw: String): Boolean =
+    runCatching {
+        val uri = java.net.URI(raw)
+        uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo == null &&
+            uri.port in setOf(-1, 443) &&
+            listOf(".jpg", ".jpeg", ".png", ".webp").any {
+                uri.path.orEmpty().endsWith(it, ignoreCase = true)
+            }
+    }.getOrDefault(false)
+
 fun MusicSearchEntry.Track.toPlaybackQueueItem(): PlaybackQueueItem = PlaybackQueueItem(
     id = "youtube:" + videoId,
     title = title,
@@ -242,6 +255,7 @@ fun MusicSearchEntry.Track.toPlaybackQueueItem(): PlaybackQueueItem = PlaybackQu
     durationText = durationText,
     source = PlaybackSource.YOUTUBE_MUSIC,
     sourceId = videoId,
+    artworkUrl = thumbnailUrl?.takeIf(::isSafeArtworkImageUrlForQueue),
 )
 
 fun DesktopSavedTrack.toPlaybackQueueItem(): PlaybackQueueItem {
@@ -254,6 +268,8 @@ fun DesktopSavedTrack.toPlaybackQueueItem(): PlaybackQueueItem {
             durationText = durationText,
             source = PlaybackSource.YOUTUBE_MUSIC,
             sourceId = youtubeId,
+            artworkUrl = youtubeId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,32}")) }
+                ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
         )
     }
 
