@@ -208,10 +208,12 @@ internal class DesktopPartyPlaybackSynchronizer(
                 activeTrackKey = key
                 activeTrackVideoId = track.videoId
                 requestedTrackKey = null
+                val latestSequence = partyClient.state.value.playback.seq
                 reconcilePlayback(
                     state.code,
                     key,
                     forcePosition = forcePosition ||
+                        latestSequence != state.playback.seq ||
                         !partyTrackMatchesLocalItem(track, matchingLocalItem) ||
                         samePartyTrackAlreadyLoaded,
                 )
