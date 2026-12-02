@@ -10,6 +10,7 @@ import org.openani.mediamp.MediampPlayer
 import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.compose.rememberMediampPlayer
 import org.openani.mediamp.features.AudioLevelController
+import org.openani.mediamp.mpv.MPVHandle
 import org.openani.mediamp.playUri
 import org.openani.mediamp.source.UriMediaData
 import org.openani.mediamp.togglePlayWhenReady
@@ -53,6 +54,65 @@ internal class DesktopAudioEngine(
     val canCrossfade: Boolean
         get() = player.features[AudioLevelController] != null &&
             standbyPlayer.features[AudioLevelController] != null
+
+    /**
+     * Read the real MPV endpoint IDs rather than Java Sound mixer labels. These
+     * IDs are the values MPV requires for WASAPI/Windows audio output routing.
+     */
+    fun availableAudioOutputDevices(): List<DesktopAudioOutputDevice> {
+        val handle = player.impl as? MPVHandle
+            ?: error("Backend audio Desktop tidak menyediakan kontrol perangkat MPV.")
+        return DesktopAudioOutputDevice.read(handle::getPropertyString)
+    }
+
+    fun selectedAudioOutputDevice(): String =
+        (player.impl as? MPVHandle)?.getPropertyString("audio-device")
+            ?.takeIf(String::isNotBlank)
+            ?: DesktopAudioOutputDevice.DEFAULT_ID
+
+    /**
+     * Apply the same endpoint to both MPV instances so a prepared AutoMix
+     * standby track cannot unexpectedly crossfade to the old output device.
+     * Roll back already-updated players if either MPV rejects the change.
+     */
+    fun setAudioOutputDevice(deviceId: String) {
+        require(deviceId.isNotBlank() && deviceId.length <= 4_096) {
+            "Identitas perangkat audio tidak valid."
+        }
+        val available = availableAudioOutputDevices()
+        require(available.any { it.id == deviceId }) {
+            "Perangkat audio yang dipilih tidak lagi tersedia. Muat ulang daftar perangkat."
+        }
+
+        // Changing the endpoint while the second player is fading in can split
+        // the outgoing/incoming audio across different Windows devices.
+        if (crossfadeActive) abortCrossfade()
+
+        val handles = listOf(player, standbyPlayer)
+            .map { mediampPlayer ->
+                mediampPlayer.impl as? MPVHandle
+                    ?: error("Backend audio Desktop tidak menyediakan kontrol perangkat MPV.")
+            }
+            .distinct()
+        val previous = handles.map { it.getPropertyString("audio-device") ?: DesktopAudioOutputDevice.DEFAULT_ID }
+        var applied = 0
+        try {
+            handles.forEach { handle ->
+                check(handle.setPropertyString("audio-device", deviceId)) {
+                    "MPV menolak perangkat output audio yang dipilih."
+                }
+                applied++
+            }
+        } catch (failure: Exception) {
+            for (index in 0 until applied) {
+                runCatching { handles[index].setPropertyString("audio-device", previous[index]) }
+            }
+            throw IllegalStateException(
+                "Perangkat audio tidak dapat diterapkan pada kedua pemutar.",
+                failure,
+            )
+        }
+    }
 
     val isCrossfading: Boolean
         get() = crossfadeActive

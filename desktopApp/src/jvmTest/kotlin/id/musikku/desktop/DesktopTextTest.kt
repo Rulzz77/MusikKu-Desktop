@@ -189,4 +189,27 @@ class DesktopTextTest {
         )
     }
 
+    @Test
+    fun translatesWindowsAudioOutputSettings() {
+        assertEquals(
+            "Audio output device",
+            translateDesktopText("Perangkat output audio", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Select device",
+            translateDesktopText("Pilih perangkat", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "A USB DAC appears when Windows and MPV detect its driver. Changing devices may reconnect the audio output.",
+            translateDesktopText(
+                "USB DAC akan muncul di daftar saat driver Windows dan MPV mendeteksinya. Mengganti perangkat dapat membuat output audio tersambung ulang.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+        assertEquals(
+            "Perangkat sistem utama",
+            translateDesktopText("System default", DesktopLanguage.INDONESIAN),
+        )
+    }
+
 }

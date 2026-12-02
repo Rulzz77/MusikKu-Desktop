@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import id.musikku.desktop.DesktopAudioOutputDevice
 
 class DesktopSettingsRepositoryTest {
     @Test
@@ -34,6 +35,7 @@ class DesktopSettingsRepositoryTest {
                 language = DesktopSettings.ENGLISH_LANGUAGE,
                 autoMixEnabled = true,
                 crossfadeSeconds = 9,
+                audioOutputDevice = "wasapi/{0.0.0.00000000}.{a1b2}",
             )
 
             repository.save(expected)
@@ -155,6 +157,41 @@ class DesktopSettingsRepositoryTest {
                     language = DesktopSettings.INDONESIAN_LANGUAGE,
                 ),
                 DesktopSettingsRepository(file).load(),
+            )
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsInvalidAudioOutputDeviceIdsWhenSaving() {
+        val repository = DesktopSettingsRepository(
+            Files.createTempDirectory("musikku-settings-audio-output").resolve("settings.json"),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(audioOutputDevice = ""))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(
+                DesktopSettings(audioOutputDevice = "x".repeat(DesktopSettings.MAX_AUDIO_OUTPUT_DEVICE_ID_LENGTH + 1)),
+            )
+        }
+    }
+
+    @Test
+    fun legacySettingsUseSystemDefaultAudioOutput() {
+        val directory = Files.createTempDirectory("musikku-settings-legacy-audio")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":0.7,"startDestination":"Home","autoPlayNext":true}""",
+            )
+
+            assertEquals(
+                DesktopAudioOutputDevice.DEFAULT_ID,
+                DesktopSettingsRepository(file).load().audioOutputDevice,
             )
         } finally {
             directory.toFile().deleteRecursively()

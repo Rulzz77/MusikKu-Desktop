@@ -26,6 +26,7 @@ data class DesktopSettings(
     val language: String = INDONESIAN_LANGUAGE,
     val autoMixEnabled: Boolean = false,
     val crossfadeSeconds: Int = 6,
+    val audioOutputDevice: String = "auto",
 ) {
     fun validate(): DesktopSettings {
         require(preferredVolume.isFinite() && preferredVolume in 0f..1f) {
@@ -43,6 +44,9 @@ data class DesktopSettings(
         require(crossfadeSeconds in MIN_CROSSFADE_SECONDS..MAX_CROSSFADE_SECONDS) {
             "Durasi crossfade harus berada di antara 3 dan 12 detik."
         }
+        require(audioOutputDevice.isNotBlank() && audioOutputDevice.length <= MAX_AUDIO_OUTPUT_DEVICE_ID_LENGTH) {
+            "Identitas perangkat audio tidak valid."
+        }
         return this
     }
 
@@ -55,6 +59,7 @@ data class DesktopSettings(
         val SUPPORTED_LANGUAGES = setOf(INDONESIAN_LANGUAGE, ENGLISH_LANGUAGE)
         const val MIN_CROSSFADE_SECONDS = 3
         const val MAX_CROSSFADE_SECONDS = 12
+        const val MAX_AUDIO_OUTPUT_DEVICE_ID_LENGTH = 4_096
         val SUPPORTED_DESTINATIONS = setOf(HOME_DESTINATION, "Search", "Library")
         val SUPPORTED_THEMES = setOf(DARK_THEME, LIGHT_THEME)
     }
@@ -94,6 +99,7 @@ class DesktopSettingsRepository(
             language = root.string("language") ?: DesktopSettings.INDONESIAN_LANGUAGE,
             autoMixEnabled = root.boolean("autoMixEnabled") ?: false,
             crossfadeSeconds = root.int("crossfadeSeconds") ?: 6,
+            audioOutputDevice = root.string("audioOutputDevice") ?: "auto",
         )
         return settings.validate()
     }
@@ -110,6 +116,7 @@ class DesktopSettingsRepository(
             put("language", JsonPrimitive(settings.language))
             put("autoMixEnabled", JsonPrimitive(settings.autoMixEnabled))
             put("crossfadeSeconds", JsonPrimitive(settings.crossfadeSeconds))
+            put("audioOutputDevice", JsonPrimitive(settings.audioOutputDevice))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent
