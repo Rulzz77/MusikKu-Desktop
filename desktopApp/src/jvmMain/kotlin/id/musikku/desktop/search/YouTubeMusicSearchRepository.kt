@@ -181,6 +181,7 @@ internal object YouTubeMusicSearchRepository {
             ensureClientInfo()
             val requestedShelves = listOf(
                 "Rilisan baru" to "FEmusic_new_releases",
+                "Tangga lagu" to "FEmusic_charts",
                 "Jelajahi katalog" to "FEmusic_explore",
             )
             val loaded = coroutineScope {
