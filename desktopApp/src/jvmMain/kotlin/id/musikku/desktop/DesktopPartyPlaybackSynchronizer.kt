@@ -111,7 +111,8 @@ internal class DesktopPartyPlaybackSynchronizer(
         // for the new server anchor after the clock is synchronized.
         val previousSeq = lastObservedPlaybackSeq
         lastObservedPlaybackSeq = state.playback.seq
-        if (previousSeq != null && previousSeq != state.playback.seq && state.playback.isPlaying) {
+        val sequenceChanged = previousSeq != null && previousSeq != state.playback.seq
+        if (sequenceChanged && state.playback.isPlaying) {
             awaitingScheduledStart = true
             if (audioEngine.player.state.value.playWhenReady) audioEngine.player.pause()
         }
@@ -128,7 +129,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         ) ?: return
 
         if (key != activeTrackKey && key != requestedTrackKey) {
-            startTrackLoad(state, track!!, key)
+            startTrackLoad(state, track!!, key, forcePosition = sequenceChanged)
             return
         }
 
@@ -138,7 +139,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         if (key == activeTrackKey && loadJob?.isActive != true) {
             reconcileJob?.cancel()
             reconcileJob = scope.launch {
-                reconcilePlayback(state.code, key, forcePosition = false)
+                reconcilePlayback(state.code, key, forcePosition = sequenceChanged)
             }
         }
     }
@@ -147,6 +148,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         state: DesktopPartyState,
         track: PartyTrack,
         key: String,
+        forcePosition: Boolean,
     ) {
         loadJob?.cancel()
         reconcileJob?.cancel()
@@ -206,7 +208,13 @@ internal class DesktopPartyPlaybackSynchronizer(
                 activeTrackKey = key
                 activeTrackVideoId = track.videoId
                 requestedTrackKey = null
-                reconcilePlayback(state.code, key, forcePosition = !partyTrackMatchesLocalItem(track, matchingLocalItem) || samePartyTrackAlreadyLoaded)
+                reconcilePlayback(
+                    state.code,
+                    key,
+                    forcePosition = forcePosition ||
+                        !partyTrackMatchesLocalItem(track, matchingLocalItem) ||
+                        samePartyTrackAlreadyLoaded,
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
