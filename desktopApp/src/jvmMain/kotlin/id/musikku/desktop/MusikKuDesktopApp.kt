@@ -761,11 +761,15 @@ fun MusikKuDesktopApp() {
                     return@LaunchedEffect
                 }
 
-                val progress = DesktopAutoMixMath.progress(
-                    positionMillis = audioEngine.player.currentPositionMillis.value,
-                    durationMillis = totalDuration,
-                    crossfadeSeconds = appSettings.crossfadeSeconds,
-                )
+                val progress = if (activeState.mediaStatus == MediaStatus.Ended) {
+                    1f
+                } else {
+                    DesktopAutoMixMath.progress(
+                        positionMillis = audioEngine.player.currentPositionMillis.value,
+                        durationMillis = totalDuration,
+                        crossfadeSeconds = appSettings.crossfadeSeconds,
+                    )
+                }
                 audioEngine.updateCrossfade(progress)
                 audioEngine.setCrossfadePlayback(
                     activeState.isPlaying || activeState.mediaStatus == MediaStatus.Ended,
