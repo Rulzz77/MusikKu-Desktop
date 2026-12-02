@@ -82,4 +82,25 @@ class DesktopAudioOutputDeviceTest {
         assertEquals(1, devices.size)
         assertEquals(DesktopAudioOutputDevice.DEFAULT_ID, devices.single().id)
     }
+    @Test
+    fun supportsJsonFormattedMpvDeviceListsWhenIndexedPathsAreUnavailable() {
+        val json = """[
+            {"name":"wasapi/{USB-DAC}","description":"USB DAC"},
+            {"name":"wasapi/{HDMI}","description":"HDMI Output"}
+        ]""".trimIndent()
+
+        val devices = DesktopAudioOutputDevice.read { path ->
+            if (path == "audio-device-list") json else null
+        }
+
+        assertEquals(
+            listOf(
+                DesktopAudioOutputDevice.DEFAULT_ID,
+                "wasapi/{USB-DAC}",
+                "wasapi/{HDMI}",
+            ),
+            devices.map { it.id },
+        )
+    }
+
 }
