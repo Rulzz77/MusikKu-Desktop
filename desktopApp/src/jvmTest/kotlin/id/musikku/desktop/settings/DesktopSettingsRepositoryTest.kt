@@ -32,6 +32,8 @@ class DesktopSettingsRepositoryTest {
                 autoPlayNext = false,
                 theme = DesktopSettings.LIGHT_THEME,
                 language = DesktopSettings.ENGLISH_LANGUAGE,
+                autoMixEnabled = true,
+                crossfadeSeconds = 9,
             )
 
             repository.save(expected)
@@ -91,6 +93,36 @@ class DesktopSettingsRepositoryTest {
         )
         assertFailsWith<IllegalArgumentException> {
             repository.save(DesktopSettings(theme = "Purple"))
+        }
+    }
+
+    @Test
+    fun rejectsCrossfadeDurationsOutsideTheSupportedRange() {
+        val repository = DesktopSettingsRepository(
+            Files.createTempDirectory("musikku-settings-crossfade").resolve("settings.json"),
+        )
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(crossfadeSeconds = 2))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(crossfadeSeconds = 13))
+        }
+    }
+
+    @Test
+    fun legacySettingsKeepAutoMixDisabledByDefault() {
+        val directory = Files.createTempDirectory("musikku-settings-legacy-automix")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":0.7,"startDestination":"Search","autoPlayNext":true,"theme":"Dark","language":"id"}""",
+            )
+            val loaded = DesktopSettingsRepository(file).load()
+            assertEquals(false, loaded.autoMixEnabled)
+            assertEquals(6, loaded.crossfadeSeconds)
+        } finally {
+            directory.toFile().deleteRecursively()
         }
     }
 
