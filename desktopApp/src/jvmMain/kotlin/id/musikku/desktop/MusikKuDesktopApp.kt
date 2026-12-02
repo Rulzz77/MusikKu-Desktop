@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -76,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.isLoadingOrBuffering
@@ -90,6 +92,7 @@ import id.musikku.desktop.playback.PlaybackQueueItem
 import id.musikku.desktop.playback.PlaybackQueueSnapshot
 import id.musikku.desktop.playback.PlaybackRepeatMode
 import id.musikku.desktop.playback.PlaybackSource
+import id.musikku.desktop.playback.SleepTimerController
 import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
@@ -154,6 +157,14 @@ fun MusikKuDesktopApp() {
     var queueRevision by remember { mutableStateOf(0) }
     var showQueueDialog by rememberSaveable { mutableStateOf(false) }
     val queueSnapshot = remember(queueRevision) { queueController.snapshot() }
+    val sleepTimer = remember { SleepTimerController() }
+    var sleepTimerRevision by remember { mutableStateOf(0) }
+    var sleepTimerLabel by remember { mutableStateOf<String?>(null) }
+    var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
+    var userVolume by remember(audioEngine) {
+        mutableStateOf(audioEngine.audioLevel?.volume?.value ?: 1f)
+    }
+    var sleepFadeMultiplier by remember { mutableStateOf(1f) }
 
     val libraryRepository = remember { DesktopLibraryRepository() }
     val initialLibrary = remember { runCatching { libraryRepository.load() } }
@@ -406,15 +417,62 @@ fun MusikKuDesktopApp() {
         }
     }
 
+    LaunchedEffect(sleepTimerRevision, userVolume) {
+        val snapshot = sleepTimer.snapshot()
+        if (!snapshot.isRunning) {
+            sleepTimerLabel = null
+            sleepFadeMultiplier = 1f
+            audioEngine.setVolume(userVolume)
+            return@LaunchedEffect
+        }
+
+        if (snapshot.afterTrack) {
+            sleepTimerLabel = "Setelah lagu"
+            sleepFadeMultiplier = 1f
+            audioEngine.setVolume(userVolume)
+            return@LaunchedEffect
+        }
+
+        while (true) {
+            val remaining = sleepTimer.remainingMs() ?: break
+            if (remaining <= 0L) {
+                sleepFadeMultiplier = 0f
+                audioEngine.setVolume(0f)
+                audioEngine.stop()
+                sleepTimer.cancel()
+                sleepTimerRevision += 1
+                sleepFadeMultiplier = 1f
+                audioEngine.setVolume(userVolume)
+                sleepTimerLabel = null
+                playbackNotice = "Sleep timer selesai. Pemutaran dihentikan."
+                break
+            }
+
+            val multiplier = SleepTimerController.calculateFadeVolume(remaining)
+            sleepFadeMultiplier = multiplier
+            audioEngine.setVolume((userVolume * multiplier))
+            sleepTimerLabel = formatSleepTimerLabel(remaining)
+            delay(if (remaining <= SleepTimerController.FADE_OUT_DURATION_MS) 250L else 1_000L)
+        }
+    }
+
     val rootPlayerState by audioEngine.player.state.collectAsState()
     LaunchedEffect(rootPlayerState.mediaStatus) {
         if (rootPlayerState.mediaStatus == MediaStatus.Ended) {
-            val next = queueController.next(autoAdvance = true)
-            refreshQueue()
-            if (next != null) {
-                playQueueItem(next)
+            if (sleepTimer.snapshot().afterTrack) {
+                sleepTimer.cancel()
+                sleepTimerRevision += 1
+                audioEngine.stop()
+                audioEngine.setVolume(userVolume)
+                playbackNotice = "Sleep timer selesai setelah lagu berakhir."
             } else {
-                playbackNotice = "Antrian selesai."
+                val next = queueController.next(autoAdvance = true)
+                refreshQueue()
+                if (next != null) {
+                    playQueueItem(next)
+                } else {
+                    playbackNotice = "Antrian selesai."
+                }
             }
         }
     }
@@ -515,6 +573,13 @@ fun MusikKuDesktopApp() {
                         onToggleShuffle = toggleShuffle,
                         onCycleRepeat = cycleRepeat,
                         onOpenQueue = { showQueueDialog = true },
+                        sleepTimerLabel = sleepTimerLabel,
+                        onOpenSleepTimer = { showSleepTimerDialog = true },
+                        volume = userVolume,
+                        onVolumeChanged = { requested ->
+                            userVolume = requested
+                            audioEngine.setVolume((requested * sleepFadeMultiplier))
+                        },
                         onOpenFile = openLocalFile,
                     )
                 }
@@ -528,6 +593,30 @@ fun MusikKuDesktopApp() {
                 onDismiss = { if (!showCreatePlaylist) trackToAddToPlaylist = null },
                 onCreatePlaylist = { showCreatePlaylist = true },
                 onAddToPlaylist = { playlistId -> addTrackToPlaylist(playlistId, track) },
+            )
+        }
+
+        if (showSleepTimerDialog) {
+            val timerSnapshot = sleepTimer.snapshot()
+            SleepTimerDialog(
+                currentMinutes = timerSnapshot.minutes,
+                afterTrack = timerSnapshot.afterTrack,
+                onDismiss = { showSleepTimerDialog = false },
+                onStart = { minutes ->
+                    sleepTimer.start(minutes)
+                    sleepTimerRevision += 1
+                    showSleepTimerDialog = false
+                },
+                onAfterTrack = {
+                    sleepTimer.startAfterTrack()
+                    sleepTimerRevision += 1
+                    showSleepTimerDialog = false
+                },
+                onCancel = {
+                    sleepTimer.cancel()
+                    sleepTimerRevision += 1
+                    showSleepTimerDialog = false
+                },
             )
         }
 
@@ -1753,18 +1842,21 @@ private fun PlayerDock(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
+    sleepTimerLabel: String?,
+    onOpenSleepTimer: () -> Unit,
+    volume: Float,
+    onVolumeChanged: (Float) -> Unit,
     onOpenFile: () -> Unit,
 ) {
     val playerState by engine.player.state.collectAsState()
     val currentPosition by engine.player.currentPositionMillis.collectAsState()
     val mediaProperties by engine.player.mediaProperties.collectAsState()
     val audioLevel = engine.audioLevel
-    var volume by remember(engine) { mutableStateOf(audioLevel?.volume?.value ?: 1f) }
     var seekPreview by remember(engine) { mutableStateOf<Float?>(null) }
 
     val duration = mediaProperties?.durationMillis
     val progress = if (duration != null && duration > 0L) {
-        (currentPosition.toDouble() / duration.toDouble()).toFloat().coerceIn(0f, 1f)
+        (currentPosition.toDouble() / duration.toDouble()).toFloat()
     } else {
         0f
     }
@@ -1886,14 +1978,21 @@ private fun PlayerDock(
                 IconButton(onClick = onOpenQueue) {
                     Icon(Icons.Default.QueueMusic, contentDescription = "Buka antrian, ${queueCount} lagu", tint = AccentLilac)
                 }
+                if (sleepTimerLabel != null) {
+                    Text(sleepTimerLabel, color = AccentPink, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                }
+                IconButton(onClick = onOpenSleepTimer) {
+                    Icon(
+                        Icons.Default.Timer,
+                        contentDescription = sleepTimerLabel?.let { "Sleep timer aktif: " + it } ?: "Atur sleep timer",
+                        tint = if (sleepTimerLabel != null) AccentPink else AccentLilac,
+                    )
+                }
                 if (audioLevel != null) {
                     Icon(Icons.Default.VolumeUp, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
                     Slider(
                         value = volume.coerceIn(0f, audioLevel.maxVolume),
-                        onValueChange = {
-                            volume = it
-                            engine.setVolume(it)
-                        },
+                        onValueChange = onVolumeChanged,
                         valueRange = 0f..audioLevel.maxVolume,
                         modifier = Modifier.width(94.dp),
                     )
@@ -1901,6 +2000,13 @@ private fun PlayerDock(
             }
         }
     }
+}
+
+private fun formatSleepTimerLabel(remainingMs: Long): String {
+    val totalSeconds = ((remainingMs.coerceAtLeast(0L) + 999L) / 1_000L)
+    val minutes = (totalSeconds / 60L).toString().padStart(2, '0')
+    val seconds = (totalSeconds % 60L).toString().padStart(2, '0')
+    return "Sleep " + minutes + ":" + seconds
 }
 
 private fun chooseAudioFile(): File? {
