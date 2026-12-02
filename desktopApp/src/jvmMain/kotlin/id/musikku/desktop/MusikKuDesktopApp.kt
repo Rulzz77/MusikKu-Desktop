@@ -117,6 +117,7 @@ import id.musikku.desktop.settings.DesktopSettingsRepository
 import id.musikku.desktop.canvas.DesktopCanvasArtworkPlayer
 import id.musikku.desktop.party.DesktopPartyClient
 import id.musikku.desktop.party.DesktopPartyState
+import id.musikku.desktop.party.PartyTrack
 import id.musikku.desktop.canvas.DesktopCanvasRepository
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -125,6 +126,48 @@ import java.net.URI
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
+
+private fun parsePartyDurationMs(value: String?): Long? {
+    val parts = value?.split(':') ?: return null
+    if (parts.isEmpty() || parts.size > 3 || parts.any { it.toLongOrNull() == null }) return null
+    return parts.fold(0L) { total, part ->
+        val number = part.toLongOrNull() ?: return null
+        if (total > (Long.MAX_VALUE - number) / 60L) return null
+        total * 60L + number
+    } * 1_000L
+}
+
+private fun MusicSearchEntry.Track.toPartyTrack(): PartyTrack = PartyTrack(
+    videoId = videoId,
+    title = title,
+    artist = artist,
+    thumbnailUrl = null,
+    durationMs = parsePartyDurationMs(durationText),
+)
+
+private fun DesktopSavedTrack.toPartyTrackOrNull(): PartyTrack? {
+    val id = videoId?.takeIf(String::isNotBlank) ?: return null
+    return PartyTrack(
+        videoId = id,
+        title = title,
+        artist = artist,
+        durationMs = parsePartyDurationMs(durationText),
+    )
+}
+
+private fun PartyTrack.toPlaybackQueueItem(): PlaybackQueueItem = PlaybackQueueItem(
+    id = "party:$videoId",
+    title = title,
+    artist = artist,
+    durationText = durationMs?.let { duration ->
+        val totalSeconds = (duration.coerceAtLeast(0L) / 1_000L)
+        val minutes = (totalSeconds / 60L).toString()
+        val seconds = (totalSeconds % 60L).toString().padStart(2, '0')
+        "$minutes:$seconds"
+    },
+    source = PlaybackSource.YOUTUBE_MUSIC,
+    sourceId = videoId,
+)
 
 private data class MusikKuPalette(
     val windowInk: Color,
@@ -252,9 +295,42 @@ fun MusikKuDesktopApp() {
     val audioEngine = rememberDesktopAudioEngine()
     val scope = rememberCoroutineScope()
     val queueController = remember { PlaybackQueueController() }
+    val partyPlaybackSync = remember(partyClient, audioEngine, queueController, scope) {
+        DesktopPartyPlaybackSynchronizer(
+            scope = scope,
+            partyClient = partyClient,
+            audioEngine = audioEngine,
+            currentLocalTrack = {
+                queueController.snapshot().current?.takeIf { it.id == loadedQueueItemId }
+            },
+            onNotice = { message ->
+                if (!message.isNullOrBlank()) playbackNotice = message
+            },
+        )
+    }
+    DisposableEffect(partyPlaybackSync) {
+        onDispose { partyPlaybackSync.close() }
+    }
+    var lastPartyDisplayTrack by remember { mutableStateOf<PlaybackQueueItem?>(null) }
     var queueRevision by remember { mutableStateOf(0) }
     var showQueueDialog by rememberSaveable { mutableStateOf(false) }
     val queueSnapshot = remember(queueRevision) { queueController.snapshot() }
+    val activePartyTrack = partyState.playback.track?.toPlaybackQueueItem()
+    val displayedTrack = if (partyState.inParty) {
+        activePartyTrack ?: lastPartyDisplayTrack ?: queueSnapshot.current
+    } else {
+        lastPartyDisplayTrack ?: queueSnapshot.current
+    }
+    LaunchedEffect(
+        partyState.code,
+        partyState.playback.track?.videoId,
+        partyState.playback.queueIndex,
+        partyState.playback.startedBy,
+    ) {
+        if (partyState.inParty) {
+            partyState.playback.track?.let { lastPartyDisplayTrack = it.toPlaybackQueueItem() }
+        }
+    }
     val lyricsPositionMs by audioEngine.player.currentPositionMillis.collectAsState()
     val sleepTimer = remember { SleepTimerController() }
     var sleepTimerRevision by remember { mutableStateOf(0) }
@@ -559,6 +635,11 @@ fun MusikKuDesktopApp() {
     }
 
     fun playOfflineAudio(track: OfflineTrack) {
+        if (partyState.inParty) {
+            playbackNotice = "File offline hanya dapat diputar di luar Listen Together."
+            return
+        }
+        lastPartyDisplayTrack = null
         runCatching {
             offlineRepository.fileFor(track).toFile().toPlaybackQueueItem().copy(
                 title = track.title,
@@ -575,44 +656,122 @@ fun MusikKuDesktopApp() {
     }
 
     val playTrack: (MusicSearchEntry.Track) -> Unit = { track ->
-        val selectedTrack = queueController.play(track.toPlaybackQueueItem())
-        refreshQueue()
-        playQueueItem(selectedTrack)
+        if (partyState.inParty) {
+            if (partyState.controlsLocked) {
+                playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+            } else {
+                partyClient.setTrack(track.toPartyTrack(), positionMs = 0L, isPlaying = true)
+                playbackNotice = "Meminta room memutar ${track.title}..."
+            }
+        } else {
+            lastPartyDisplayTrack = null
+            val selectedTrack = queueController.play(track.toPlaybackQueueItem())
+            refreshQueue()
+            playQueueItem(selectedTrack)
+        }
     }
 
     val playSavedTrack: (DesktopSavedTrack) -> Unit = { track ->
-        val selectedTrack = queueController.play(track.toPlaybackQueueItem())
-        refreshQueue()
-        playQueueItem(selectedTrack)
+        if (partyState.inParty) {
+            val sharedTrack = track.toPartyTrackOrNull()
+            when {
+                partyState.controlsLocked ->
+                    playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+                sharedTrack == null ->
+                    playbackNotice = "File lokal tidak dapat dibagikan ke room. Putar di luar Listen Together."
+                else -> {
+                    partyClient.setTrack(sharedTrack, positionMs = 0L, isPlaying = true)
+                    playbackNotice = "Meminta room memutar ${track.title}..."
+                }
+            }
+        } else {
+            lastPartyDisplayTrack = null
+            val selectedTrack = queueController.play(track.toPlaybackQueueItem())
+            refreshQueue()
+            playQueueItem(selectedTrack)
+        }
     }
 
     val enqueueTrack: (MusicSearchEntry.Track) -> Unit = { track ->
-        val added = queueController.enqueue(track.toPlaybackQueueItem())
-        if (added) {
-            refreshQueue()
-            playbackNotice = "${track.title} ditambahkan ke antrian."
+        if (partyState.inParty) {
+            if (partyState.controlsLocked) {
+                playbackNotice = "Kontrol antrean sedang dipegang host room."
+            } else {
+                partyClient.queueAdd(listOf(track.toPartyTrack()))
+                playbackNotice = "${track.title} ditambahkan ke antrean room."
+            }
         } else {
-            playbackNotice = "${track.title} sudah ada di antrian."
+            val added = queueController.enqueue(track.toPlaybackQueueItem())
+            if (added) {
+                refreshQueue()
+                playbackNotice = "${track.title} ditambahkan ke antrian."
+            } else {
+                playbackNotice = "${track.title} sudah ada di antrian."
+            }
         }
     }
 
     val playPrevious: () -> Unit = {
-        val previous = queueController.previous()
-        if (previous != null) {
-            refreshQueue()
-            playQueueItem(previous)
+        if (partyState.inParty) {
+            if (partyState.controlsLocked) {
+                playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+            } else {
+                partyClient.previous()
+            }
         } else {
-            playbackNotice = "Belum ada lagu sebelumnya di riwayat."
+            lastPartyDisplayTrack = null
+            val previous = queueController.previous()
+            if (previous != null) {
+                refreshQueue()
+                playQueueItem(previous)
+            } else {
+                playbackNotice = "Belum ada lagu sebelumnya di riwayat."
+            }
         }
     }
 
     val playNext: () -> Unit = {
-        val next = queueController.next(autoAdvance = false)
-        if (next != null) {
-            refreshQueue()
-            playQueueItem(next)
+        if (partyState.inParty) {
+            if (partyState.controlsLocked) {
+                playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+            } else {
+                partyClient.next()
+            }
         } else {
-            playbackNotice = "Tidak ada lagu berikutnya di antrian."
+            lastPartyDisplayTrack = null
+            val next = queueController.next(autoAdvance = false)
+            if (next != null) {
+                refreshQueue()
+                playQueueItem(next)
+            } else {
+                playbackNotice = "Tidak ada lagu berikutnya di antrian."
+            }
+        }
+    }
+
+    val togglePlayback: () -> Unit = {
+        if (partyState.inParty) {
+            if (partyState.controlsLocked) {
+                playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+            } else {
+                val position = audioEngine.player.currentPositionMillis.value.coerceAtLeast(0L)
+                if (partyState.playback.isPlaying) partyClient.pause(position) else partyClient.play(position)
+            }
+        } else {
+            lastPartyDisplayTrack = null
+            audioEngine.togglePlayback()
+        }
+    }
+
+    val seekPlayback: (Long) -> Unit = { positionMs ->
+        if (partyState.inParty) {
+            if (partyState.controlsLocked) {
+                playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+            } else {
+                partyClient.seek(positionMs)
+            }
+        } else {
+            audioEngine.seekTo(positionMs)
         }
     }
 
@@ -627,11 +786,16 @@ fun MusikKuDesktopApp() {
     }
 
     val openLocalFile: () -> Unit = {
-        val file = chooseAudioFile()
-        if (file != null) {
-            val selectedTrack = queueController.play(file.toPlaybackQueueItem())
-            refreshQueue()
-            playQueueItem(selectedTrack)
+        if (partyState.inParty) {
+            playbackNotice = "File lokal hanya dapat diputar di luar Listen Together."
+        } else {
+            val file = chooseAudioFile()
+            if (file != null) {
+                lastPartyDisplayTrack = null
+                val selectedTrack = queueController.play(file.toPlaybackQueueItem())
+                refreshQueue()
+                playQueueItem(selectedTrack)
+            }
         }
     }
 
@@ -684,9 +848,11 @@ fun MusikKuDesktopApp() {
         queueSnapshot.current?.id,
         loadedQueueItemId,
         sleepTimerRevision,
+        partyState.inParty,
     ) {
         val currentTrack = queueSnapshot.current
         if (
+            partyState.inParty ||
             !appSettings.autoMixEnabled ||
             !appSettings.autoPlayNext ||
             currentTrack == null ||
@@ -843,8 +1009,17 @@ fun MusikKuDesktopApp() {
         sleepTimerRevision,
         appSettings.autoPlayNext,
         loadedQueueItemId,
+        partyState.code,
+        partyState.playback.autoplayEnabled,
+        partyState.you?.isHost,
     ) {
-        if (
+        if (rootPlayerState.mediaStatus == MediaStatus.Ended && partyState.inParty) {
+            // Only the host advances automatically. Followers wait for the
+            // shared state so a slower local decoder cannot move the room back.
+            if (partyState.playback.autoplayEnabled && partyState.you?.isHost == true) {
+                partyClient.next()
+            }
+        } else if (
             rootPlayerState.mediaStatus == MediaStatus.Ended &&
             loadedQueueItemId == queueController.snapshot().currentId
         ) {
@@ -929,9 +1104,9 @@ fun MusikKuDesktopApp() {
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
                             )
                             Destination.Lyrics -> LyricsPage(
-                                track = queueSnapshot.current,
+                                track = displayedTrack,
                                 positionMs = lyricsPositionMs,
-                                onSeek = audioEngine::seekTo,
+                                onSeek = seekPlayback,
                             )
                             Destination.Spotify -> SpotifyImportPage(
                                 onSavePlaylist = ::saveImportedPlaylist,
@@ -989,16 +1164,33 @@ fun MusikKuDesktopApp() {
 
                     PlayerDock(
                         engine = audioEngine,
-                        currentTrack = queueSnapshot.current,
-                        fallbackTitle = currentFileName,
+                        currentTrack = displayedTrack,
+                        fallbackTitle = if (partyState.inParty) {
+                            partyState.playback.track?.title ?: currentFileName
+                        } else {
+                            lastPartyDisplayTrack?.title ?: currentFileName
+                        },
                         notice = playbackNotice,
-                        queueCount = queueSnapshot.queue.size,
+                        queueCount = if (partyState.inParty) partyState.queue.items.size else queueSnapshot.queue.size,
                         shuffleEnabled = queueSnapshot.shuffleEnabled,
                         repeatMode = queueSnapshot.repeatMode,
-                        canPrevious = queueSnapshot.history.isNotEmpty(),
-                        canNext = queueSnapshot.canPlayNext,
+                        canPrevious = if (partyState.inParty) {
+                            !partyState.controlsLocked && partyState.playback.queueIndex > 0
+                        } else {
+                            queueSnapshot.history.isNotEmpty()
+                        },
+                        canNext = if (partyState.inParty) {
+                            !partyState.controlsLocked && partyState.queue.items.isNotEmpty() &&
+                                (partyState.playback.queueIndex < 0 || partyState.playback.queueIndex < partyState.queue.items.lastIndex)
+                        } else {
+                            queueSnapshot.canPlayNext
+                        },
+                        partyActive = partyState.inParty,
+                        controlsLocked = partyState.controlsLocked,
                         onPrevious = playPrevious,
                         onNext = playNext,
+                        onTogglePlayback = togglePlayback,
+                        onSeekTo = seekPlayback,
                         onToggleShuffle = toggleShuffle,
                         onCycleRepeat = cycleRepeat,
                         onOpenQueue = { showQueueDialog = true },
