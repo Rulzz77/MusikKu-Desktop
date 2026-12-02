@@ -212,4 +212,35 @@ class DesktopTextTest {
         )
     }
 
+    @Test
+    fun translatesTenBandEqualizerControls() {
+        assertEquals(
+            "10-band equalizer",
+            translateDesktopText("Equalizer 10-band", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Adjust bass, mids, and treble for speaker, headphone, or USB DAC output.",
+            translateDesktopText(
+                "Atur bass, mid, dan treble untuk output speaker, headphone, atau USB DAC.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+        assertEquals(
+            "Equalizer enabled",
+            translateDesktopText("Equalizer aktif", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Datar",
+            translateDesktopText("Flat", DesktopLanguage.INDONESIAN),
+        )
+        assertEquals(
+            "Vokal",
+            translateDesktopText("Vocal", DesktopLanguage.INDONESIAN),
+        )
+        assertEquals(
+            "Reset to flat",
+            translateDesktopText("Reset flat", DesktopLanguage.ENGLISH),
+        )
+    }
+
 }
