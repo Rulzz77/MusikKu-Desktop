@@ -2464,6 +2464,7 @@ private fun PlayerDock(
                     title = currentTrack?.title,
                     artist = currentTrack?.artist,
                     isPlaying = playerState.isPlaying,
+                    fallbackImageUrl = currentTrack?.artworkUrl,
                     modifier = Modifier.size(54.dp),
                 )
                 Column(
