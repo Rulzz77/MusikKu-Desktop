@@ -254,7 +254,6 @@ private val prefixTranslations = listOf(
     "PERLU DICEK (" to "NEEDS REVIEW (",
     "Putar " to "Play ",
     "Hapus " to "Remove ",
-    "Simpan " to "Save ",
     "Membaca " to "Reading ",
 );
 
