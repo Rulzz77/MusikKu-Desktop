@@ -48,8 +48,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.Closeable
+import java.io.IOException
+import java.net.InetAddress
 import java.net.URI
+import java.net.UnknownHostException
 import java.security.MessageDigest
+import okhttp3.Dns
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -632,6 +636,39 @@ class DesktopPartyClient(
                     followRedirects(false)
                     followSslRedirects(false)
                     retryOnConnectionFailure(true)
+                    // Resolve once, validate every returned address, then hand
+                    // those exact addresses to OkHttp to prevent DNS rebinding.
+                    dns { hostname ->
+                        val addresses = Dns.SYSTEM.lookup(hostname)
+                        if (!PartyServerUrl.isAllowedServerResolution(
+                                hostname,
+                                addresses,
+                                allowLocal = PartyServerUrl.isLocalDevelopmentHost(hostname),
+                            )
+                        ) {
+                            throw UnknownHostException(
+                                "Listen Together server resolved to a private or special-use address",
+                            )
+                        }
+                        addresses
+                    }
+                    // Keep the server-origin policy on every HTTP and WebSocket
+                    // exchange. Redirects are disabled above, but validate anyway.
+                    addNetworkInterceptor { chain ->
+                        val url = chain.request().url
+                        val localHost = PartyServerUrl.isLocalDevelopmentHost(url.host)
+                        val allowedScheme = url.scheme == "https" ||
+                            (url.scheme == "http" && localHost)
+                        if (
+                            !allowedScheme ||
+                            url.username.isNotEmpty() ||
+                            url.password.isNotEmpty() ||
+                            (!localHost && PartyServerUrl.isPrivateOrSpecialHostname(url.host))
+                        ) {
+                            throw IOException("Listen Together request target is not allowed")
+                        }
+                        chain.proceed(chain.request())
+                    }
                 }
             }
         }
@@ -653,8 +690,12 @@ internal object PartyServerUrl {
         val scheme = uri.scheme?.lowercase().orEmpty()
         val host = uri.host?.lowercase().orEmpty()
         require(host.isNotBlank()) { "Hostname server Listen Together tidak valid." }
-        require(scheme == "https" || (scheme == "http" && host in LOCAL_HTTP_HOSTS)) {
+        val localHost = isLocalDevelopmentHost(host)
+        require(scheme == "https" || (scheme == "http" && localHost)) {
             "Server Listen Together harus memakai HTTPS. HTTP hanya diizinkan untuk localhost."
+        }
+        require(localHost || !isPrivateOrSpecialHostname(host)) {
+            "Server Listen Together tidak boleh memakai alamat lokal atau jaringan privat."
         }
         require(uri.port == -1 || uri.port in 1..65535) { "Port server Listen Together tidak valid." }
         require(uri.rawPath.isNullOrEmpty() || uri.rawPath == "/") {
@@ -663,7 +704,80 @@ internal object PartyServerUrl {
         return "$scheme://$host${if (uri.port == -1) "" else ":${uri.port}"}"
     }
 
-    private val LOCAL_HTTP_HOSTS = setOf("localhost", "127.0.0.1", "::1", "[::1]")
+    private val NUMERIC_HOST = Regex("""(?i)^(?:0x[0-9a-f]+|[0-9]+)(?:\\.(?:0x[0-9a-f]+|[0-9]+))*$""")
+    private val LOCAL_HTTP_HOSTS = setOf("localhost", "127.0.0.1", "::1")
+
+    fun isLocalDevelopmentHost(rawHost: String): Boolean {
+        val host = rawHost.removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
+        return host in LOCAL_HTTP_HOSTS
+    }
+
+    fun isPrivateOrSpecialHostname(rawHost: String): Boolean {
+        val host = rawHost.removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
+        if (
+            host == "localhost" || host.endsWith(".localhost") ||
+            host.endsWith(".local") || host.endsWith(".lan") ||
+            host.endsWith(".internal") || host.endsWith(".home") ||
+            host.endsWith(".home.arpa") || host.endsWith(".localdomain") ||
+            host.endsWith(".test") || host.endsWith(".example") || host.endsWith(".invalid")
+        ) return true
+        if (!host.contains(':') && !host.matches(NUMERIC_HOST)) return false
+        val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return true
+        return isPrivateOrSpecialAddress(address)
+    }
+
+    fun isAllowedServerResolution(
+        hostname: String,
+        addresses: List<InetAddress>,
+        allowLocal: Boolean,
+    ): Boolean {
+        if (addresses.isEmpty()) return false
+        if (addresses.any { it.isAnyLocalAddress || it.isMulticastAddress }) return false
+        if (allowLocal) return addresses.all { it.isLoopbackAddress }
+        if (isPrivateOrSpecialHostname(hostname)) return false
+        return addresses.none(::isPrivateOrSpecialAddress)
+    }
+
+    fun isPrivateOrSpecialAddress(address: InetAddress): Boolean {
+        if (
+            address.isLoopbackAddress || address.isLinkLocalAddress ||
+            address.isSiteLocalAddress || address.isAnyLocalAddress || address.isMulticastAddress
+        ) return true
+
+        val bytes = address.address.map { it.toInt() and 0xff }
+        if (bytes.size == 16) {
+            if (bytes.take(10).all { it == 0 } && bytes[10] == 0xff && bytes[11] == 0xff) {
+                val mappedIpv4 = InetAddress.getByAddress(
+                    bytes.drop(12).map { it.toByte() }.toByteArray(),
+                )
+                return isPrivateOrSpecialAddress(mappedIpv4)
+            }
+            // Only global-unicast 2000::/3 IPv6 addresses may be public.
+            if ((bytes[0] and 0xe0) != 0x20) return true
+            val first = ((bytes[0] and 0xff) shl 8) or (bytes[1] and 0xff)
+            val second = (bytes[2] shl 8) or bytes[3]
+            val third = (bytes[4] shl 8) or bytes[5]
+            return first == 0x2002 || first == 0x3fff ||
+                (first == 0x2001 && (
+                    second == 0x0000 ||
+                        second == 0x0002 && third == 0x0000 ||
+                        second in 0x0010..0x001f ||
+                        second in 0x0020..0x002f ||
+                        second == 0x0db8
+                    ))
+        }
+        if (bytes.size != 4) return true
+        val a = bytes[0]
+        val b = bytes[1]
+        val c = bytes[2]
+        return a == 0 || a == 10 || a == 127 || a >= 224 ||
+            (a == 100 && b in 64..127) ||
+            (a == 169 && b == 254) ||
+            (a == 172 && b in 16..31) ||
+            (a == 192 && ((b == 0 && (c == 0 || c == 2)) || b == 168 || (b == 88 && c == 99))) ||
+            (a == 198 && (b in 18..19 || (b == 51 && c == 100))) ||
+            (a == 203 && b == 0 && c == 113)
+    }
 }
 
 internal fun normalizePartyCode(raw: String): String {
