@@ -22,6 +22,7 @@ data class DesktopSettings(
     val preferredVolume: Float = 1f,
     val startDestination: String = HOME_DESTINATION,
     val autoPlayNext: Boolean = true,
+    val theme: String = DARK_THEME,
 ) {
     fun validate(): DesktopSettings {
         require(preferredVolume.isFinite() && preferredVolume in 0f..1f) {
@@ -30,12 +31,18 @@ data class DesktopSettings(
         require(startDestination in SUPPORTED_DESTINATIONS) {
             "Halaman awal yang dipilih belum didukung."
         }
+        require(theme in SUPPORTED_THEMES) {
+            "Tema aplikasi yang dipilih belum didukung."
+        }
         return this
     }
 
     companion object {
         const val HOME_DESTINATION = "Home"
+        const val DARK_THEME = "Dark"
+        const val LIGHT_THEME = "Light"
         val SUPPORTED_DESTINATIONS = setOf(HOME_DESTINATION, "Search", "Library")
+        val SUPPORTED_THEMES = setOf(DARK_THEME, LIGHT_THEME)
     }
 }
 
@@ -69,6 +76,7 @@ class DesktopSettingsRepository(
                 ?: DesktopSettings.HOME_DESTINATION,
             autoPlayNext = root.boolean("autoPlayNext")
                 ?: error("Preferensi auto-next tidak valid di file pengaturan."),
+            theme = root.string("theme") ?: DesktopSettings.DARK_THEME,
         )
         return settings.validate()
     }
@@ -81,6 +89,7 @@ class DesktopSettingsRepository(
             put("preferredVolume", JsonPrimitive(settings.preferredVolume))
             put("startDestination", JsonPrimitive(settings.startDestination))
             put("autoPlayNext", JsonPrimitive(settings.autoPlayNext))
+            put("theme", JsonPrimitive(settings.theme))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent

@@ -30,6 +30,7 @@ class DesktopSettingsRepositoryTest {
                 preferredVolume = 0.42f,
                 startDestination = "Library",
                 autoPlayNext = false,
+                theme = DesktopSettings.LIGHT_THEME,
             )
 
             repository.save(expected)
@@ -55,6 +56,40 @@ class DesktopSettingsRepositoryTest {
         }
         assertFailsWith<IllegalArgumentException> {
             repository.save(DesktopSettings(startDestination = "Spotify"))
+        }
+    }
+
+    @Test
+    fun loadsOlderSettingsWithoutThemeAsDark() {
+        val directory = Files.createTempDirectory("musikku-settings-legacy")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":0.7,"startDestination":"Search","autoPlayNext":false}""",
+            )
+
+            assertEquals(
+                DesktopSettings(
+                    preferredVolume = 0.7f,
+                    startDestination = "Search",
+                    autoPlayNext = false,
+                    theme = DesktopSettings.DARK_THEME,
+                ),
+                DesktopSettingsRepository(file).load(),
+            )
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedThemeWhenSaving() {
+        val repository = DesktopSettingsRepository(
+            Files.createTempDirectory("musikku-settings-theme").resolve("settings.json"),
+        )
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(theme = "Purple"))
         }
     }
 
