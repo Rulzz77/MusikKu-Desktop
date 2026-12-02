@@ -23,6 +23,8 @@ kotlin {
                 implementation("io.ktor:ktor-client-websockets:3.6.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+                implementation("com.google.zxing:core:3.5.3")
+                implementation("com.google.zxing:javase:3.5.3")
                 implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.0")
                 // Bundle the LGPL MPV runtime for Windows x64. Keep this platform-specific
                 // instead of using the all-platform aggregator to avoid GPL Linux binaries.

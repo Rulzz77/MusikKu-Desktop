@@ -2,7 +2,10 @@ package id.musikku.desktop.party
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import java.net.InetAddress
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PartyServerUrlTest {
     @Test
@@ -55,4 +58,66 @@ class PartyServerUrlTest {
             normalizePartyCode("ABC12")
         }
     }
+    @Test
+    fun rejectsPrivateAndSpecialHttpsServerOrigins() {
+        listOf(
+            "https://localhost",
+            "https://127.0.0.1",
+            "https://10.0.0.8",
+            "https://192.168.1.10",
+            "https://169.254.169.254",
+            "https://jam.local",
+            "https://jam.internal",
+        ).forEach { raw ->
+            assertFailsWith<IllegalArgumentException>(raw) {
+                PartyServerUrl.normalize(raw)
+            }
+        }
+    }
+
+    @Test
+    fun blocksDnsAnswersThatResolvePublicNamesToPrivateNetworks() {
+        val privateAddress = InetAddress.getByName("192.168.1.12")
+        val publicAddress = InetAddress.getByName("8.8.8.8")
+        val loopbackAddress = InetAddress.getByName("127.0.0.1")
+
+        assertTrue(
+            PartyServerUrl.isAllowedServerResolution(
+                "jam.example.com",
+                listOf(publicAddress),
+                allowLocal = false,
+            ),
+        )
+        assertFalse(
+            PartyServerUrl.isAllowedServerResolution(
+                "jam.example.com",
+                listOf(publicAddress, privateAddress),
+                allowLocal = false,
+            ),
+        )
+        assertFalse(
+            PartyServerUrl.isAllowedServerResolution(
+                "localhost",
+                listOf(publicAddress),
+                allowLocal = true,
+            ),
+        )
+        assertTrue(
+            PartyServerUrl.isAllowedServerResolution(
+                "localhost",
+                listOf(loopbackAddress),
+                allowLocal = true,
+            ),
+        )
+    }
+
+    @Test
+    fun detectsNumericAndSpecialUseHostnames() {
+        assertTrue(PartyServerUrl.isPrivateOrSpecialHostname("192.168.0.1"))
+        assertTrue(PartyServerUrl.isPrivateOrSpecialHostname("127.0.0.1"))
+        assertTrue(PartyServerUrl.isPrivateOrSpecialHostname("10.0.0.1"))
+        assertTrue(PartyServerUrl.isPrivateOrSpecialHostname("jam.local"))
+        assertFalse(PartyServerUrl.isPrivateOrSpecialHostname("jam.example.com"))
+    }
+
 }

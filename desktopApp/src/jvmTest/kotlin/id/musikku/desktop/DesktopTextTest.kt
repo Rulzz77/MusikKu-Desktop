@@ -147,4 +147,23 @@ class DesktopTextTest {
         val unknown = "Pesan baru yang belum memiliki terjemahan."
         assertEquals(unknown, translateDesktopText(unknown, DesktopLanguage.ENGLISH))
     }
+    @Test
+    fun translatesListenTogetherQrInviteControls() {
+        assertEquals(
+            "Scan QR from image",
+            translateDesktopText("Pindai QR dari gambar", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "The invite QR was read. The code and server are ready.",
+            translateDesktopText(
+                "QR undangan berhasil dibaca. Kode dan server siap digunakan.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+        assertEquals(
+            "Invite link copied.",
+            translateDesktopText("Tautan undangan berhasil disalin.", DesktopLanguage.ENGLISH),
+        )
+    }
+
 }

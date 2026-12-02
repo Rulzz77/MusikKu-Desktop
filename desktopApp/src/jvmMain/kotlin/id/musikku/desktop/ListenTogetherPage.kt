@@ -1,6 +1,7 @@
 package id.musikku.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -41,16 +44,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.client.j2se.MatrixToImageWriter
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import id.musikku.desktop.party.DesktopPartyClient
+import id.musikku.desktop.party.DesktopPartyInvite
 import id.musikku.desktop.party.DesktopPartyState
 import id.musikku.desktop.party.PartyConnection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.Toolkit
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 import java.awt.datatransfer.StringSelection
 
 @Composable
@@ -62,12 +77,16 @@ fun ListenTogetherPage(
     var nickname by remember(client) { mutableStateOf(client.nickname) }
     var serverUrl by remember(client) { mutableStateOf(client.customServerUrl) }
     var roomCode by remember { mutableStateOf("") }
+    var inviteServerOverride by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.code) {
-        if (state.code != null) roomCode = ""
+        if (state.code != null) {
+            roomCode = ""
+            inviteServerOverride = null
+        }
     }
 
     fun performAction(success: String, action: suspend () -> Unit) {
@@ -133,6 +152,10 @@ fun ListenTogetherPage(
             PartyRoomCard(
                 state = state,
                 busy = busy,
+                inviteUrl = DesktopPartyInvite.createUrl(
+                    state.code.orEmpty(),
+                    client.effectiveServerUrl(),
+                ),
                 onCopyCode = {
                     runCatching {
                         Toolkit.getDefaultToolkit().systemClipboard.setContents(
@@ -141,6 +164,15 @@ fun ListenTogetherPage(
                         )
                     }.onSuccess { notice = "Kode room berhasil disalin." }
                         .onFailure { notice = "Kode room: ${state.code}" }
+                },
+                onCopyInvite = { url ->
+                    runCatching {
+                        Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                            StringSelection(url),
+                            null,
+                        )
+                    }.onSuccess { notice = "Tautan undangan berhasil disalin." }
+                        .onFailure { notice = url }
                 },
                 onLeave = {
                     performAction("Kamu sudah keluar dari room.") { client.leaveParty() }
@@ -238,15 +270,40 @@ fun ListenTogetherPage(
                         Text("Masukkan kode dari temanmu.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(
                             value = roomCode,
-                            onValueChange = { roomCode = it.filter(Char::isLetterOrDigit).uppercase().take(6) },
+                            onValueChange = {
+                                roomCode = it.filter(Char::isLetterOrDigit).uppercase().take(6)
+                                inviteServerOverride = null
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Kode room") },
                             placeholder = { Text("ABC123") },
                             singleLine = true,
                         )
+                        OutlinedButton(
+                            onClick = {
+                                runCatching { choosePartyInviteImage() }
+                                    .onSuccess { invite ->
+                                        if (invite != null) {
+                                            roomCode = invite.code
+                                            inviteServerOverride = invite.serverUrl
+                                            serverUrl = invite.serverUrl
+                                            notice = "QR undangan berhasil dibaca. Kode dan server siap digunakan."
+                                        }
+                                    }
+                                    .onFailure {
+                                        notice = it.message ?: "QR undangan tidak dapat dibaca."
+                                    }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                        ) {
+                            Text("Pindai QR dari gambar")
+                        }
                         Button(
                             onClick = {
-                                performAction("Berhasil bergabung ke room.") { client.joinParty(roomCode) }
+                                performAction("Berhasil bergabung ke room.") {
+                                    client.joinParty(roomCode, inviteServerOverride)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !busy && roomCode.length == 6,
@@ -297,7 +354,9 @@ fun ListenTogetherPage(
 private fun PartyRoomCard(
     state: DesktopPartyState,
     busy: Boolean,
+    inviteUrl: String,
     onCopyCode: () -> Unit,
+    onCopyInvite: (String) -> Unit,
     onLeave: () -> Unit,
 ) {
     Surface(
@@ -347,6 +406,14 @@ private fun PartyRoomCard(
                     Spacer(Modifier.size(8.dp))
                     Text("Salin kode")
                 }
+                OutlinedButton(
+                    onClick = { onCopyInvite(inviteUrl) },
+                    enabled = !busy,
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Salin tautan undangan")
+                }
                 Button(
                     onClick = onLeave,
                     enabled = !busy,
@@ -358,6 +425,8 @@ private fun PartyRoomCard(
                     Text("Keluar room")
                 }
             }
+
+            PartyInviteQr(inviteUrl)
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -427,4 +496,99 @@ private fun PartyRoomCard(
             }
         }
     }
+}
+
+
+@Composable
+private fun PartyInviteQr(inviteUrl: String) {
+    val image by produceState<ImageBitmap?>(null, inviteUrl) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { createPartyInviteQr(inviteUrl) }.getOrNull()
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                if (image != null) {
+                    Image(
+                        bitmap = image!!,
+                        contentDescription = "QR undangan Listen Together",
+                        modifier = Modifier.padding(8.dp).size(164.dp),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.size(180.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "PINDAI UNTUK BERGABUNG",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.25.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    "Tunjukkan QR ini ke teman yang memakai MusikKu Android. Format undangan mengikuti aplikasi Android.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    inviteUrl,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private fun createPartyInviteQr(content: String): ImageBitmap {
+    val matrix = QRCodeWriter().encode(
+        content,
+        BarcodeFormat.QR_CODE,
+        360,
+        360,
+        mapOf(
+            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.MARGIN to 2,
+            EncodeHintType.CHARACTER_SET to "UTF-8",
+        ),
+    )
+    return MatrixToImageWriter.toBufferedImage(matrix).toComposeImageBitmap()
+}
+
+private fun choosePartyInviteImage(): DesktopPartyInvite? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Pilih gambar QR undangan Listen Together"
+        isAcceptAllFileFilterUsed = false
+        fileFilter = FileNameExtensionFilter(
+            "Gambar QR (PNG, JPG, JPEG, BMP, GIF)",
+            "png",
+            "jpg",
+            "jpeg",
+            "bmp",
+            "gif",
+        )
+    }
+    if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return null
+    return DesktopPartyInvite.readFromImage(chooser.selectedFile)
 }
