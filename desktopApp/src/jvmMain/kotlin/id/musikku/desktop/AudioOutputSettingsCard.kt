@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -24,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,13 +84,13 @@ internal fun AudioOutputSettingsCard(
             Text(
                 "Perangkat output audio",
                 color = MaterialTheme.colorScheme.primary,
-                strong = true,
-                size = "12".toIntOrNull()?.let { androidx.compose.ui.unit.sp(it) } ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
             )
             Text(
                 "Pilih speaker, headphone, HDMI, atau USB DAC yang terdeteksi oleh Windows/MPV.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                size = androidx.compose.ui.unit.TextUnit.Unspecified,
+                fontSize = 10.sp,
             )
 
             Row(
@@ -99,14 +102,14 @@ internal fun AudioOutputSettingsCard(
                     Text(
                         selectedLabel,
                         color = MaterialTheme.colorScheme.onSurface,
-                        strong = true,
-                        size = androidx.compose.ui.unit.TextUnit.Unspecified,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
                     )
                     if (selected != null && selected.id != DesktopAudioOutputDevice.DEFAULT_ID) {
                         Text(
                             selected.description,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            size = androidx.compose.ui.unit.TextUnit.Unspecified,
+                            fontSize = 10.sp,
                         )
                     }
                 }
@@ -153,7 +156,7 @@ internal fun AudioOutputSettingsCard(
                                         notice = null
                                         error = null
                                         try {
-                                            val applied = withContext(Dispatchers.IO) {
+                                            withContext(Dispatchers.IO) {
                                                 engine.setAudioOutputDevice(device.id)
                                             }
                                             if (!onDeviceSelected(device.id)) {
@@ -186,7 +189,7 @@ internal fun AudioOutputSettingsCard(
             Text(
                 "USB DAC akan muncul di daftar saat driver Windows dan MPV mendeteksinya. Mengganti perangkat dapat membuat output audio tersambung ulang.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                size = androidx.compose.ui.unit.TextUnit.Unspecified,
+                fontSize = 9.sp,
             )
             notice?.let {
                 Text(it, color = MaterialTheme.colorScheme.primary)
