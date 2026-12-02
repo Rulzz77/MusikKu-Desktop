@@ -26,6 +26,12 @@ private const val PARTY_START_POLL_MS = 80L
 internal fun partySyncRequiresSeek(driftMs: Long): Boolean =
     abs(driftMs) > PARTY_SYNC_DRIFT_LIMIT_MS
 
+internal fun partySyncMayStart(
+    isPlaying: Boolean,
+    clockSynced: Boolean,
+    msUntilStart: Long,
+): Boolean = isPlaying && clockSynced && msUntilStart <= 0L
+
 internal fun partyTrackMatchesLocalItem(
     track: PartyTrack,
     item: PlaybackQueueItem?,
