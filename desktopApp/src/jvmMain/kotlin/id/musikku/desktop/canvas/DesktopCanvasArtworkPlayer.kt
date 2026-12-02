@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,8 +25,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.awt.LocalAwtWindow
 import androidx.compose.ui.unit.dp
-import id.musikku.desktop.ElevatedSurface
-import id.musikku.desktop.AccentLilac
 import org.openani.mediamp.compose.MediampPlayerSurface
 import org.openani.mediamp.isMediaLoaded
 import org.openani.mediamp.mpv.MpvMediampPlayerFactory
@@ -61,13 +60,13 @@ internal fun DesktopCanvasArtworkPlayer(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(ElevatedSurface),
+            .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             Icons.Default.MusicNote,
             contentDescription = null,
-            tint = AccentLilac,
+            tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.fillMaxSize(0.42f),
         )
         if (validTrack) {
