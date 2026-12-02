@@ -95,7 +95,6 @@ class DesktopPartyClient(
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val preferences = store.load()
-    @Volatile
     private val defaultServer = PartyServerUrl.normalize(defaultServerUrl)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
