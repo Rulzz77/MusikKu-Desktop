@@ -60,6 +60,7 @@ internal class DesktopPartyPlaybackSynchronizer(
     private var partyCode: String? = null
     private var requestedTrackKey: String? = null
     private var activeTrackKey: String? = null
+    private var activeTrackVideoId: String? = null
     private var loadJob: Job? = null
     private var reconcileJob: Job? = null
     private val stateJob = scope.launch {
@@ -72,6 +73,7 @@ internal class DesktopPartyPlaybackSynchronizer(
                 partyCode = null
                 requestedTrackKey = null
                 activeTrackKey = null
+                activeTrackVideoId = null
                 loadJob?.cancel()
                 loadJob = null
                 reconcileJob?.cancel()
@@ -84,6 +86,7 @@ internal class DesktopPartyPlaybackSynchronizer(
             partyCode = state.code
             requestedTrackKey = null
             activeTrackKey = null
+            activeTrackVideoId = null
             loadJob?.cancel()
             loadJob = null
             reconcileJob?.cancel()
@@ -126,8 +129,10 @@ internal class DesktopPartyPlaybackSynchronizer(
             try {
                 val matchingLocalItem = currentLocalTrack()
                 val canReuseCurrentAudio =
-                    partyTrackMatchesLocalItem(track, matchingLocalItem) &&
-                        audioEngine.player.state.value.isMediaLoaded
+                    (
+                        partyTrackMatchesLocalItem(track, matchingLocalItem) ||
+                            activeTrackVideoId == track.videoId
+                    ) && audioEngine.player.state.value.isMediaLoaded
 
                 if (!canReuseCurrentAudio) {
                     var lastFailure: Exception? = null
@@ -164,6 +169,7 @@ internal class DesktopPartyPlaybackSynchronizer(
                 if (requestedTrackKey != key) return@launch
 
                 activeTrackKey = key
+                activeTrackVideoId = track.videoId
                 requestedTrackKey = null
                 reconcilePlayback(state.code, key, forcePosition = true)
             } catch (cancelled: CancellationException) {
@@ -239,7 +245,7 @@ internal class DesktopPartyPlaybackSynchronizer(
             }
 
             val finalState = partyClient.state.value
-            if (finalState.code != expectedCode || !finalState.playback.isPlaying) return
+            if (finalState.code != expectedCode || !finalState.playback.isPlaying || !finalState.clockSynced) return
             val finalKey = partyTrackSyncKey(
                 finalState.playback.track,
                 finalState.playback.queueIndex,
@@ -258,6 +264,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         reconcileJob = null
         requestedTrackKey = null
         activeTrackKey = null
+        activeTrackVideoId = null
         partyCode = null
     }
 }
