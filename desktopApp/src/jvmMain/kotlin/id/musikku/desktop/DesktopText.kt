@@ -202,7 +202,6 @@ private val englishText = mapOf(
     "Animasi" to "Animation",
     "Dark" to "Dark",
     "Light" to "Light",
-    "Indonesia" to "Indonesia",
     "Bahasa Indonesia" to "Indonesian",
     "Inggris" to "English",
     "Pilih bahasa yang digunakan di seluruh tampilan aplikasi." to "Choose the language used throughout the app.",
@@ -251,6 +250,7 @@ private val prefixTranslations = listOf(
     "Mencari pilihan pengganti untuk " to "Finding replacement options for ",
     "YouTube Music: " to "YouTube Music: ",
     "Sleep timer aktif: " to "Sleep timer active: ",
+    "PERLU DICEK (" to "NEEDS REVIEW (",
     "Putar " to "Play ",
     "Hapus " to "Remove ",
     "Membaca " to "Reading ",
@@ -308,6 +308,9 @@ internal fun translateDesktopText(value: String, language: DesktopLanguage): Str
     }
     Regex("""^Simpan (\\d+) lagu ke Library$""").matchEntire(value)?.let {
         return "Save ${it.groupValues[1]} tracks to Library"
+    }
+    Regex("""^Library dan koreksi manual Spotify saat ini akan diganti dengan data dari (.+)\\. File musik asli tidak disalin; file lokal tetap memakai lokasi lamanya\\.$""").matchEntire(value)?.let {
+        return "The current library and Spotify manual matches will be replaced with data from ${it.groupValues[1]}. Original music files are not copied; local files keep their existing locations."
     }
     if (value.startsWith("Hasil untuk “") && value.endsWith("”")) {
         return "Results for “" + value.removePrefix("Hasil untuk “").removeSuffix("”") + "”"
