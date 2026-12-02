@@ -4,7 +4,7 @@ Aplikasi Windows Desktop mandiri untuk MusikKu. Repository ini sengaja dipisahka
 
 ## Status sekarang
 
-**Beta 0.1.1-beta.2 — integrasi fitur inti Desktop.** Branch `main` kini mencakup navigasi Home/Explore/Search/Library/Settings, playback file lokal dan YouTube Music tanpa login, playlist lokal, queue, Spotify public-playlist import, lirik tersinkron, Sleep Timer, Offline Library, Backup/Restore V2, preferensi playback, tema Dark/Light, dan pilihan bahasa Indonesia/Inggris untuk tampilan aplikasi. Pembaruan workflow release sedang disiapkan untuk menerbitkan build dari kumpulan fitur terbaru ini.
+**Beta 0.1.2-beta.1 — AutoMix dan penyempurnaan Desktop.** Branch `main` kini mencakup navigasi Home/Explore/Search/Library/Settings, playback file lokal dan YouTube Music tanpa login, playlist lokal, queue, Spotify public-playlist import, lirik tersinkron, Sleep Timer, Offline Library, Backup/Restore V2, Canvas/animated artwork, AutoMix equal-power crossfade opsional, preferensi playback, tema Dark/Light, serta pilihan bahasa Indonesia/Inggris untuk tampilan dan aksesibilitas. Rilis Windows menyediakan installer EXE/MSI dan arsip source yang sesuai dengan versi rilis.
 
 Player lokal menyediakan:
 - Membuka file audio dari komputer.
