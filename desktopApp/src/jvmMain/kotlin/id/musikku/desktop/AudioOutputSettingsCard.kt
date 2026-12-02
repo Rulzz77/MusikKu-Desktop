@@ -139,7 +139,7 @@ internal fun AudioOutputSettingsCard(
                             DropdownMenuItem(
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(device.displayName, strong = true)
+                                        Text(device.displayName, fontWeight = FontWeight.SemiBold)
                                         if (device.id != DesktopAudioOutputDevice.DEFAULT_ID) {
                                             Text(
                                                 device.description,
