@@ -61,6 +61,7 @@ internal class DesktopPartyPlaybackSynchronizer(
     private val partyClient: DesktopPartyClient,
     private val audioEngine: DesktopAudioEngine,
     private val currentLocalTrack: () -> PlaybackQueueItem?,
+    private val isLocalFileOverride: () -> Boolean = { false },
     private val onNotice: (String?) -> Unit = {},
 ) {
     private var partyCode: String? = null
@@ -102,6 +103,10 @@ internal class DesktopPartyPlaybackSynchronizer(
             reconcileJob = null
         }
 
+        // Android treats device-local files as a separate playback context:
+        // joining a room must not replace a file the user deliberately opened.
+        if (isLocalFileOverride()) return
+
         val track = state.playback.track
         val key = partyTrackSyncKey(
             track = track,
@@ -138,11 +143,12 @@ internal class DesktopPartyPlaybackSynchronizer(
         loadJob = scope.launch {
             try {
                 val matchingLocalItem = currentLocalTrack()
+                val playerAlreadyLoaded = audioEngine.player.state.value.isMediaLoaded
+                val samePartyTrackAlreadyLoaded =
+                    activeTrackVideoId == track.videoId && playerAlreadyLoaded
                 val canReuseCurrentAudio =
-                    (
-                        partyTrackMatchesLocalItem(track, matchingLocalItem) ||
-                            activeTrackVideoId == track.videoId
-                    ) && audioEngine.player.state.value.isMediaLoaded
+                    samePartyTrackAlreadyLoaded ||
+                        (partyTrackMatchesLocalItem(track, matchingLocalItem) && playerAlreadyLoaded)
 
                 if (!canReuseCurrentAudio) {
                     var lastFailure: Exception? = null
@@ -181,7 +187,7 @@ internal class DesktopPartyPlaybackSynchronizer(
                 activeTrackKey = key
                 activeTrackVideoId = track.videoId
                 requestedTrackKey = null
-                reconcilePlayback(state.code, key, forcePosition = true)
+                reconcilePlayback(state.code, key, forcePosition = !partyTrackMatchesLocalItem(track, matchingLocalItem) || samePartyTrackAlreadyLoaded)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -275,6 +281,10 @@ internal class DesktopPartyPlaybackSynchronizer(
             player.play()
             awaitingScheduledStart = false
         }
+    }
+
+    fun refresh() {
+        onPartyState(partyClient.state.value)
     }
 
     fun close() {
