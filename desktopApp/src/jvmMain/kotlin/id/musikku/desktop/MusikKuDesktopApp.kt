@@ -2137,7 +2137,6 @@ private fun ExploreServerCategorySection(
 }
 
 @Composable
-private fun SearchPage(@Composable
 private fun SearchPage(
     query: String,
     searchRequestRevision: Int,
