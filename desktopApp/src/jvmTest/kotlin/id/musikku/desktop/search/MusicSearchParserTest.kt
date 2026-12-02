@@ -157,7 +157,7 @@ class MusicSearchParserTest {
     }
 
     @Test
-    fun deduplicatesTracksByVideoIdAndReadsContinuation() {    @Test
+    @Test
     fun deduplicatesTracksByVideoIdAndReadsContinuation() {
         val json = """
             {
