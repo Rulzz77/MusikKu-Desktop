@@ -75,6 +75,15 @@ class DesktopCanvasArtworkTest {
     }
 
     @Test
+    fun validatesFallbackArtworkImagesAsSecureImageUrls() {
+        assertTrue(isSafeArtworkImageUrl("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"))
+        assertTrue(isSafeArtworkImageUrl("https://cdn.example.com/cover.webp"))
+        assertFalse(isSafeArtworkImageUrl("http://cdn.example.com/cover.jpg"))
+        assertFalse(isSafeArtworkImageUrl("https://cdn.example.com/clip.mp4"))
+        assertFalse(isSafeArtworkImageUrl("file:///C:/cover.jpg"))
+    }
+
+    @Test
     fun buildsTidalCdnUrlOnlyForFiveSafeIdParts() {
         assertEquals(
             "https://resources.tidal.com/videos/abc/def/ghi/jkl/mno/1280x1280.mp4",
