@@ -1,0 +1,162 @@
+package id.musikku.desktop.backup
+
+import id.musikku.desktop.library.DesktopLibraryRepository
+import id.musikku.desktop.library.DesktopPlaylist
+import id.musikku.desktop.library.DesktopSavedTrack
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class DesktopBackupRepositoryTest {
+    @Test
+    fun backupAndRestoreRoundTripsLibraryAndManualCorrections() {
+        val directory = Files.createTempDirectory("musikku-backup-roundtrip")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val manualFile = directory.resolve("data/spotify-manual-matches.json")
+            val repository = DesktopLibraryRepository(libraryFile)
+            val original = listOf(
+                DesktopPlaylist(
+                    id = "favorites",
+                    name = "Favorit",
+                    createdAtEpochMillis = 100L,
+                    tracks = listOf(
+                        DesktopSavedTrack(
+                            videoId = "abcdefghijk",
+                            title = "YouTube song",
+                            artist = "Singer",
+                            durationText = "3:00",
+                            addedAtEpochMillis = 101L,
+                        ),
+                        DesktopSavedTrack(
+                            localPath = "C:\\\\Music\\\\local.flac",
+                            title = "Local song",
+                            artist = "File lokal",
+                            durationText = null,
+                            addedAtEpochMillis = 102L,
+                        ),
+                    ),
+                ),
+            )
+            repository.save(original)
+            Files.createDirectories(manualFile.parent)
+            Files.writeString(
+                manualFile,
+                """{"schemaVersion":1,"matches":[{"key":"spotify:track-1","videoId":"abcdefghijk","title":"Manual song","artist":"Singer","thumbnailUrl":null,"durationText":"3:00"}]}""",
+                StandardCharsets.UTF_8,
+            )
+
+            val backupFile = directory.resolve("backup.musikku.zip")
+            val created = DesktopBackupRepository(libraryFile, manualFile).createBackup(backupFile)
+            assertEquals(1, created.playlistCount)
+            assertEquals(2, created.trackCount)
+            assertEquals(1, created.manualCorrectionCount)
+
+            repository.save(emptyList())
+            Files.writeString(manualFile, """{"schemaVersion":1,"matches":[]}""")
+
+            val restored = DesktopBackupRepository(libraryFile, manualFile).restoreBackup(backupFile)
+            assertEquals(1, restored.playlistCount)
+            assertEquals(2, restored.trackCount)
+            assertEquals(1, restored.manualCorrectionCount)
+            assertEquals(original, repository.load())
+            assertTrue(Files.readString(manualFile).contains("spotify:track-1"))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsPathTraversalEntryWithoutChangingCurrentLibrary() {
+        val directory = Files.createTempDirectory("musikku-backup-slip")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val repository = DesktopLibraryRepository(libraryFile)
+            val original = listOf(DesktopPlaylist("one", "One", 1L, emptyList()))
+            repository.save(original)
+            val malicious = directory.resolve("malicious.zip")
+            ZipOutputStream(Files.newOutputStream(malicious)).use { zip ->
+                zip.putNextEntry(ZipEntry("../library.json"))
+                zip.write("""{"schemaVersion":1,"playlists":[]}""".toByteArray())
+                zip.closeEntry()
+            }
+
+            assertFailsWith<IllegalArgumentException> {
+                DesktopBackupRepository(libraryFile).restoreBackup(malicious)
+            }
+            assertEquals(original, repository.load())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsChecksumMismatchWithoutChangingCurrentLibrary() {
+        val directory = Files.createTempDirectory("musikku-backup-checksum")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val repository = DesktopLibraryRepository(libraryFile)
+            val original = listOf(DesktopPlaylist("current", "Current", 1L, emptyList()))
+            repository.save(original)
+
+            val invalid = directory.resolve("checksum-mismatch.zip")
+            ZipOutputStream(Files.newOutputStream(invalid)).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(
+                    """{"backupVersion":1,"createdAtEpochMillis":1,"checksums":{"library.json":"bad","spotify-manual-matches.json":"bad"}}"""
+                        .toByteArray(),
+                )
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("library.json"))
+                zip.write("""{"schemaVersion":1,"playlists":[]}""".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("spotify-manual-matches.json"))
+                zip.write("""{"schemaVersion":1,"matches":[]}""".toByteArray())
+                zip.closeEntry()
+            }
+
+            assertFailsWith<IllegalArgumentException> {
+                DesktopBackupRepository(libraryFile).restoreBackup(invalid)
+            }
+            assertEquals(original, repository.load())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedBackupBeforeReplacingExistingData() {
+        val directory = Files.createTempDirectory("musikku-backup-invalid")
+        try {
+            val libraryFile = directory.resolve("data/library.json")
+            val repository = DesktopLibraryRepository(libraryFile)
+            val original = listOf(DesktopPlaylist("one", "One", 1L, emptyList()))
+            repository.save(original)
+
+            val invalid = directory.resolve("bad.zip")
+            ZipOutputStream(Files.newOutputStream(invalid)).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write("""{"backupVersion":99,"createdAtEpochMillis":1,"checksums":{}}""".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("library.json"))
+                zip.write("""{"schemaVersion":1,"playlists":[]}""".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("spotify-manual-matches.json"))
+                zip.write("""{"schemaVersion":1,"matches":[]}""".toByteArray())
+                zip.closeEntry()
+            }
+
+            assertFailsWith<IllegalArgumentException> {
+                DesktopBackupRepository(libraryFile).restoreBackup(invalid)
+            }
+            assertEquals(original, repository.load())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+}

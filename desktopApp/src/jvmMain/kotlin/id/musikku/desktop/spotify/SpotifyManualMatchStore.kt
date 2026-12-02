@@ -31,6 +31,12 @@ internal class SpotifyManualMatchStore(
     fun get(key: String): MusicSearchEntry.Track? = entries[key]?.toTrack()
 
     @Synchronized
+    fun reload() {
+        entries.clear()
+        entries.putAll(load())
+    }
+
+    @Synchronized
     fun put(key: String, track: MusicSearchEntry.Track) {
         require(key.isNotBlank())
         require(track.videoId.isNotBlank())
