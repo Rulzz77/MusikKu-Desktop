@@ -703,7 +703,7 @@ fun MusikKuDesktopApp() {
                 }
                 val activeState = audioEngine.player.state.value
                 if (
-                    activeState.mediaStatus == MediaStatus.Error ||
+                    activeState.mediaStatus is MediaStatus.Error ||
                     activeState.mediaStatus == MediaStatus.Idle ||
                     activeState.mediaStatus == MediaStatus.Released
                 ) {
@@ -752,7 +752,7 @@ fun MusikKuDesktopApp() {
                 val activeState = audioEngine.player.state.value
                 if (
                     activeState.mediaStatus == MediaStatus.Ended ||
-                    activeState.mediaStatus == MediaStatus.Error ||
+                    activeState.mediaStatus is MediaStatus.Error ||
                     activeState.mediaStatus == MediaStatus.Idle
                 ) {
                     return@LaunchedEffect
@@ -774,7 +774,7 @@ fun MusikKuDesktopApp() {
                 }
                 val activeState = audioEngine.player.state.value
                 if (
-                    activeState.mediaStatus == MediaStatus.Error ||
+                    activeState.mediaStatus is MediaStatus.Error ||
                     activeState.mediaStatus == MediaStatus.Idle ||
                     activeState.mediaStatus == MediaStatus.Released
                 ) {
