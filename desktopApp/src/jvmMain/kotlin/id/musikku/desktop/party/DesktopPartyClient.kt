@@ -165,10 +165,12 @@ class DesktopPartyClient(
         return membership.code
     }
 
-    suspend fun joinParty(rawCode: String): String {
+    suspend fun joinParty(rawCode: String, serverUrlOverride: String? = null): String {
         ensureIdle()
         val code = normalizePartyCode(rawCode)
-        val base = effectiveServerUrl()
+        // A scanned invite may target a custom server. Use that validated base for
+        // this membership only; never silently overwrite the user's saved setting.
+        val base = serverUrlOverride?.let(PartyServerUrl::normalize) ?: effectiveServerUrl()
         val identity = identity()
         val payload = requestJson(
             method = HttpMethod.Post,
