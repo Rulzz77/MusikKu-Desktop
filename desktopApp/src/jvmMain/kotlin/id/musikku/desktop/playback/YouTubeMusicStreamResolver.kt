@@ -68,12 +68,7 @@ internal object YouTubeMusicStreamResolver {
             withTimeout(RESOLVE_TIMEOUT_MS) {
                 extractor.extract(
                     videoId = videoId,
-                    hints = ContentHints(wantVideo = false).withStreamCapabilities(
-                        allowHls = false,
-                        allowSabr = false,
-                        allowBoundedRange = false,
-                        allowProgressive = false,
-                    ),
+                    hints = desktopYouTubePlaybackHints(),
                     audioQuality = AudioQuality.HIGH,
                 )
             }
