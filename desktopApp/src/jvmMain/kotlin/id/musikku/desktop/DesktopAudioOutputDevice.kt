@@ -21,6 +21,7 @@ internal data class DesktopAudioOutputDevice(
         private const val MAX_DEVICE_COUNT = 64
         private const val MAX_DEVICE_ID_LENGTH = 4_096
         private const val MAX_DESCRIPTION_LENGTH = 1_024
+        private const val MAX_RAW_LIST_LENGTH = 256 * 1_024
 
         /**
          * Reads MPV's audio-device-list/N/name and /description sub-properties.
@@ -58,15 +59,18 @@ internal data class DesktopAudioOutputDevice(
         }
 
         private fun parseJsonList(raw: String?): List<DesktopAudioOutputDevice> {
-            val element = raw?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
+            val value = raw?.takeIf { it.length <= MAX_RAW_LIST_LENGTH } ?: return emptyList()
+            val element = runCatching { Json.parseToJsonElement(value) }.getOrNull()
                 ?: return emptyList()
             val entries = runCatching { element.jsonArray }.getOrNull() ?: return emptyList()
-            return entries.mapNotNull { item ->
+            return entries.take(MAX_DEVICE_COUNT).mapNotNull { item ->
                 val map = runCatching { item.jsonObject }.getOrNull() ?: return@mapNotNull null
-                val id = map["name"]?.jsonPrimitive?.contentOrNull
+                val id = map["name"]
+                    ?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
                     ?.takeIf { it.isNotBlank() && it.length <= MAX_DEVICE_ID_LENGTH }
                     ?: return@mapNotNull null
-                val description = map["description"]?.jsonPrimitive?.contentOrNull
+                val description = map["description"]
+                    ?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
                     ?.takeIf { it.isNotBlank() && it.length <= MAX_DESCRIPTION_LENGTH }
                     ?: id
                 DesktopAudioOutputDevice(id, description)
