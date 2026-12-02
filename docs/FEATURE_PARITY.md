@@ -17,7 +17,7 @@ This is a tracking document, not a claim that every Android feature already work
 | Sleep timer | 5-minute to 12-hour countdown, stop after current track, and a 30-second volume fade | Implemented in code; playback timing and fade validation pending on Windows |
 | Lyrics and translation | LRCLIB synced lines, local .lrc sidecars, seek-to-line, and on-demand Indonesian/English translation | Implemented in code; live provider, translation service and Windows sync validation pending |
 | Canvas / artwork motion | Desktop video decoding and rendering | Planned |
-| Downloads and offline library | Desktop download manager and file storage | Planned |
+| Offline library and file management | Copy user-selected audio into app-managed storage; hash-based duplicate detection; play and remove managed copies | Implemented in code; Windows file operations, storage and playback validation pending. Online-stream downloads are not implemented |
 | Equalizer / AutoMix / crossfade | Windows audio pipeline | Planned |
 | Listen Together | Existing party protocol with desktop lifecycle handling | Planned |
 | Discord Rich Presence | Desktop Discord integration | Planned |
