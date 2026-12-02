@@ -19,7 +19,7 @@ jobs:
     name: Build and publish Windows pre-release
     runs-on: windows-latest
     env:
-      RELEASE_TAG: v0.1.4-beta.1
+      RELEASE_TAG: v0.1.5-beta.1
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout release source
@@ -129,13 +129,14 @@ jobs:
           $exe = $packages | Where-Object Extension -eq ".exe" | Select-Object -First 1
           $notes = Join-Path $env:RUNNER_TEMP "release-notes.md"
           @'
-          ## MusikKu Desktop v0.1.4-beta.1
+          ## MusikKu Desktop v0.1.5-beta.1
 
-          **Windows x64 pre-release.** This build packages the current `main` source, including the latest Home discovery shelves for new releases, charts, and Explore, plus native album, artist, and playlist detail pages.
+          **Windows x64 pre-release.** This build packages the current `main` source, including public Home discovery shelves, native music detail pages, and restored anonymous YouTube Music playback fallback.
 
           ### Included features
           - Local audio playback, YouTube Music guest search and direct streaming without Google sign-in
           - Local playlists, mixed local/online queue, playback history, shuffle, repeat, and public Spotify playlist import with manual match corrections
+          - Guest YouTube Music playback keeps an anonymous progressive AAC fallback when adaptive stream clients require unavailable PO-token support
           - Public Home discovery shelves for YouTube Music new releases, charts, and Explore
           - Native in-app album, artist, and playlist detail pages with nested navigation, browse pagination, play, queue, and save-to-playlist actions
           - Live YouTube Music Explore mood/genre categories and browsable category shelves with play, queue, save-to-playlist, and search fallback
@@ -155,7 +156,7 @@ jobs:
           - Source archives: release-matched application source and pinned third-party source snapshots
 
           ### Known validation limits
-          This is still a pre-release. Physical Windows audio playback, USB DAC discovery/hot-plug, audible crossfade overlap, stream prebuffer, rapid skip/pause/seek behavior, Canvas hardware decode/loop/cache, live YouTube Music catalogue/stream reliability, large backup recovery, lyrics-provider behavior, webcam compatibility, and Android↔Windows Listen Together synchronization need testing on physical Windows installations. Discord Rich Presence and Google Cast are not included; original Spotify Canvas session integration and beat-aware mixing are also not implemented.
+          This is still a pre-release. Physical Windows audio playback, USB DAC discovery/hot-plug, audible crossfade overlap, stream prebuffer, rapid skip/pause/seek behavior, Canvas hardware decode/loop/cache, anonymous AAC fallback and live YouTube Music catalogue/stream reliability, large backup recovery, lyrics-provider behavior, webcam compatibility, and Android↔Windows Listen Together synchronization need testing on physical Windows installations. Discord Rich Presence and Google Cast are not included; original Spotify Canvas session integration and beat-aware mixing are also not implemented.
 
           ### Open-source licenses
           Original MusikKu Desktop source is licensed under GPL-3.0-only. Third-party components keep their own licenses. See `THIRD_PARTY_NOTICES.md`, `LICENSE`, and the corresponding-source ZIP assets included with this release.
@@ -166,5 +167,5 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:RELEASE_TAG" @assets --clobber
           } else {
-            gh release create "$env:RELEASE_TAG" @assets --target "$env:GITHUB_SHA" --title "MusikKu Desktop v0.1.4-beta.1" --notes-file $notes --prerelease
+            gh release create "$env:RELEASE_TAG" @assets --target "$env:GITHUB_SHA" --title "MusikKu Desktop v0.1.5-beta.1" --notes-file $notes --prerelease
           }
