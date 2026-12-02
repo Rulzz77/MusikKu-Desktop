@@ -12,6 +12,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -41,6 +44,9 @@ internal object YouTubeMusicSearchRepository {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val bootstrapLock = Mutex()
+    private val homeDiscoveryLock = Mutex()
+    private var homeDiscoveryCacheAt = 0L
+    private var homeDiscoveryCache: List<MusicHomeSection> = emptyList()
     private val client = HttpClient(OkHttp) {
         expectSuccess = false
         install(HttpTimeout) {
@@ -147,6 +153,69 @@ internal object YouTubeMusicSearchRepository {
         return MusicSearchParser.parse(response, MusicSearchFilter.ALL)
     }
 
+    /**
+     * Load public YouTube Music shelves without a Google account.
+     * Successful shelves are cached for 15 minutes while the user navigates.
+     */
+    suspend fun homeDiscoveryShelves(forceRefresh: Boolean = false): List<MusicHomeSection> =
+        homeDiscoveryLock.withLock {
+            val now = System.currentTimeMillis()
+            if (!forceRefresh && homeDiscoveryCache.isNotEmpty() &&
+                now - homeDiscoveryCacheAt < HOME_DISCOVERY_CACHE_MS
+            ) {
+                return@withLock homeDiscoveryCache
+            }
+
+            ensureClientInfo()
+            val requestedShelves = listOf(
+                "Rilisan baru" to "FEmusic_new_releases",
+                "Jelajahi katalog" to "FEmusic_explore",
+            )
+            val loaded = coroutineScope {
+                requestedShelves.map { (title, browseId) ->
+                    async {
+                        try {
+                            val body = buildJsonObject {
+                                putJsonObject("context") {
+                                    putJsonObject("client") {
+                                        put("clientName", "WEB_REMIX")
+                                        put("clientVersion", clientVersion ?: FALLBACK_CLIENT_VERSION)
+                                        put("hl", language())
+                                        visitorData?.let { put("visitorData", it) }
+                                    }
+                                    putJsonObject("request") { put("useSsl", true) }
+                                }
+                                put("browseId", browseId)
+                            }
+                            val response = execute(body = body, continuation = null, endpoint = BROWSE_ENDPOINT)
+                            val entries = MusicSearchParser.parse(response, MusicSearchFilter.ALL)
+                                .entries.distinctBy { entry ->
+                                    when (entry) {
+                                        is MusicSearchEntry.Track -> "track:${entry.videoId}"
+                                        is MusicSearchEntry.Browse -> "browse:${entry.browseId}"
+                                    }
+                                }.take(HOME_DISCOVERY_LIMIT)
+                            if (entries.isNotEmpty()) MusicHomeSection(title, entries) else null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+
+            if (loaded.isNotEmpty()) {
+                homeDiscoveryCache = loaded
+                homeDiscoveryCacheAt = now
+                loaded
+            } else {
+                // Keep the last successful shelf visible if a manual refresh fails.
+                homeDiscoveryCache
+            }
+        }
+
+
 
 
     private fun requestBody(
@@ -217,6 +286,9 @@ internal object YouTubeMusicSearchRepository {
     fun close() {
         client.close()
     }
+
+    private const val HOME_DISCOVERY_CACHE_MS = 15 * 60 * 1000L
+    private const val HOME_DISCOVERY_LIMIT = 8
 
     private val CLIENT_VERSION_PATTERN =
         Regex(""""INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"""")

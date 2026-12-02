@@ -53,3 +53,9 @@ data class MusicMoodGenre(
     val browseId: String,
     val params: String?,
 )
+
+/** A public YouTube Music discovery shelf shown on the Desktop Home page. */
+data class MusicHomeSection(
+    val title: String,
+    val entries: List<MusicSearchEntry>,
+)
