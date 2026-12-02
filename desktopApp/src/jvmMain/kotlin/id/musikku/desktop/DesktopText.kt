@@ -52,6 +52,7 @@ private val englishText = mapOf(
     "Katalog musik belum mengirim rak publik. Coba muat ulang atau cari musik secara manual." to "The public catalogue did not return any music shelves. Refresh or search manually.",
     "Rak musik gagal dimuat. Periksa koneksi lalu coba lagi." to "Music shelves could not be loaded. Check your connection and try again.",
     "Rilisan baru" to "New releases",
+    "Tangga lagu" to "Charts",
     "Jelajahi katalog" to "Explore catalogue",
     "Cari cepat berdasarkan genre" to "Quick search by genre",
     "Koleksi di perangkat ini" to "Your collection on this device",
