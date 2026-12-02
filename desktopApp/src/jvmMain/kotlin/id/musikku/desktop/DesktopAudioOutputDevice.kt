@@ -1,5 +1,10 @@
 package id.musikku.desktop
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 /**
  * MPV audio output endpoint. [id] is the exact device token accepted by mpv's
  * audio-device property; [description] is only a human-readable label.
@@ -34,6 +39,14 @@ internal data class DesktopAudioOutputDevice(
                 found.putIfAbsent(id, DesktopAudioOutputDevice(id, description))
             }
 
+            // Some MPV builds expose the NODE property as a JSON-formatted
+            // string but do not expose its indexed sub-properties.
+            if (found.isEmpty()) {
+                parseJsonList(readProperty("audio-device-list")).forEach { device ->
+                    found.putIfAbsent(device.id, device)
+                }
+            }
+
             val default = DesktopAudioOutputDevice(
                 id = DEFAULT_ID,
                 description = "Use the default Windows output device",
@@ -41,6 +54,22 @@ internal data class DesktopAudioOutputDevice(
             return buildList {
                 add(default)
                 found.values.filterNotTo(this) { it.id == DEFAULT_ID }
+            }
+        }
+
+        private fun parseJsonList(raw: String?): List<DesktopAudioOutputDevice> {
+            val element = raw?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
+                ?: return emptyList()
+            val entries = runCatching { element.jsonArray }.getOrNull() ?: return emptyList()
+            return entries.mapNotNull { item ->
+                val map = runCatching { item.jsonObject }.getOrNull() ?: return@mapNotNull null
+                val id = map["name"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.isNotBlank() && it.length <= MAX_DEVICE_ID_LENGTH }
+                    ?: return@mapNotNull null
+                val description = map["description"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.isNotBlank() && it.length <= MAX_DESCRIPTION_LENGTH }
+                    ?: id
+                DesktopAudioOutputDevice(id, description)
             }
         }
     }
