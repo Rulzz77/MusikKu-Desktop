@@ -47,6 +47,8 @@ internal class DesktopAudioEngine(
     private var preferredVolume = 1f
     private var crossfadeProgress = 0f
     private var crossfadeActive by mutableStateOf(false)
+    private var appliedEqualizerEnabled = false
+    private var appliedEqualizerBands = DesktopEqualizer.FLAT_GAINS
 
     val audioLevel: AudioLevelController?
         get() = player.features[AudioLevelController]
@@ -69,6 +71,60 @@ internal class DesktopAudioEngine(
         (player.impl as? MPVHandle)?.getPropertyString("audio-device")
             ?.takeIf(String::isNotBlank)
             ?: DesktopAudioOutputDevice.DEFAULT_ID
+
+    /**
+     * Update only the labelled MusikKu EQ filter; other MPV audio filters stay
+     * intact. Both players are updated so AutoMix swaps never lose the curve.
+     * If one player rejects the change, restore the previous curve on both.
+     */
+    fun setEqualizer(enabled: Boolean, gains: List<Float>) {
+        val normalized = DesktopEqualizer.validate(gains)
+        val nextEnabled = enabled && normalized.any { it != 0f }
+        val nextArgument = if (nextEnabled) DesktopEqualizer.filterArgument(normalized) else null
+        val previousEnabled = appliedEqualizerEnabled
+        val previousGains = appliedEqualizerBands
+
+        if (crossfadeActive) abortCrossfade()
+
+        val handles = listOf(player, standbyPlayer)
+            .map { mediampPlayer ->
+                mediampPlayer.impl as? MPVHandle
+                    ?: error("Backend audio Desktop tidak menyediakan kontrol equalizer MPV.")
+            }
+            .distinct()
+
+        try {
+            handles.forEach { handle ->
+                applyEqualizerFilter(handle, nextArgument)
+            }
+            appliedEqualizerEnabled = nextEnabled
+            appliedEqualizerBands = normalized
+        } catch (failure: Exception) {
+            val previousArgument = if (previousEnabled) {
+                DesktopEqualizer.filterArgument(previousGains)
+            } else {
+                null
+            }
+            handles.forEach { handle ->
+                runCatching { applyEqualizerFilter(handle, previousArgument) }
+            }
+            throw IllegalStateException(
+                "Equalizer tidak dapat diterapkan ke kedua pemutar.",
+                failure,
+            )
+        }
+    }
+
+    private fun applyEqualizerFilter(handle: MPVHandle, filterArgument: String?) {
+        // A missing label is normal on first launch. MPV returns false when
+        // there is nothing to remove, so only the add operation is mandatory.
+        handle.command("af", "remove", DesktopEqualizer.FILTER_LABEL)
+        if (filterArgument != null) {
+            check(handle.command("af", "add", filterArgument)) {
+                "MPV menolak filter equalizer."
+            }
+        }
+    }
 
     /**
      * Apply the same endpoint to both MPV instances so a prepared AutoMix
