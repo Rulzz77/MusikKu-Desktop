@@ -181,7 +181,7 @@ class DesktopTextTest {
             translateDesktopText("Mulai pemindaian", DesktopLanguage.ENGLISH),
         )
         assertEquals(
-            "The camera could not be opened. Close other apps using the camera.",
+            "The webcam could not be opened. Close other apps using the camera.",
             translateDesktopText(
                 "Webcam tidak dapat dibuka. Tutup aplikasi lain yang sedang memakai kamera.",
                 DesktopLanguage.ENGLISH,
