@@ -92,6 +92,7 @@ import org.openani.mediamp.isLoadingOrBuffering
 import org.openani.mediamp.isMediaLoaded
 import id.musikku.desktop.search.MusicBrowseType
 import id.musikku.desktop.search.MusicSearchEntry
+import id.musikku.desktop.search.MusicMoodGenreSection
 import id.musikku.desktop.search.MusicSearchFilter
 import id.musikku.desktop.search.YouTubeMusicSearchRepository
 import id.musikku.desktop.playback.YouTubeMusicStreamResolver
