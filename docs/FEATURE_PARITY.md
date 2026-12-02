@@ -19,7 +19,7 @@ This is a tracking document, not a claim that every Android feature already work
 | Canvas / artwork motion | Silent looping MPV surface; verified Apple Music, Tidal and community motion artwork; YouTube thumbnail fallback | Implemented in code; Windows hardware decode, loop, pause/resume and cache validation pending. Original Spotify Canvas session integration is not included yet |
 | Offline library and file management | Copy user-selected audio into app-managed storage; hash-based duplicate detection; play and remove managed copies | Implemented in code; Windows file operations, storage and playback validation pending. Online-stream downloads are not implemented |
 | AutoMix / crossfade | Optional equal-power 3–12 second crossfade using a preloaded second MPV player; previews and commits the exact selected queue item, including shuffle | Implemented in code; physical Windows overlap, stream prebuffer and rapid-skip/pause validation pending. Unknown/short incoming tracks and Repeat One use normal track transitions. Beat-aware mixing and equalizer remain planned |
-| Listen Together | Existing party protocol with desktop lifecycle handling | Planned |
+| Listen Together | Existing party protocol with desktop lifecycle handling | Protocol models, anchored playback math, and monotonic server-clock foundation added with unit tests; HTTP/WebSocket client, room lifecycle, player synchronization, and reconnect handling still pending |
 | Discord Rich Presence | Desktop Discord integration | Planned |
 | Audio output / USB DAC | Windows device enumeration and output engine | Planned |
 | Google Cast | Evaluate a Windows-compatible sender integration | Needs assessment |
