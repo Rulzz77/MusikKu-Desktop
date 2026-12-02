@@ -314,6 +314,9 @@ internal fun translateDesktopText(value: String, language: DesktopLanguage): Str
         }
     }
 
+    Regex("""^(\d+) / (\d+) anggota$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} / ${it.groupValues[2]} members"
+    }
     Regex("""^(\d+) hasil ditemukan$""").matchEntire(value)?.let {
         return "${it.groupValues[1]} results found"
     }
