@@ -141,7 +141,7 @@ class DesktopPartyClient(
         maxMembers: Int = 5,
         autoplayEnabled: Boolean = false,
     ): String {
-        require(maxMembers in 2..10) { "Jumlah anggota party harus berada di antara 2 dan 10." }
+        require(maxMembers in 2..5) { "Jumlah anggota party harus berada di antara 2 dan 5." }
         ensureIdle()
         val base = effectiveServerUrl()
         val identity = identity()
@@ -465,7 +465,7 @@ class DesktopPartyClient(
                 } ?: return
                 var queueOutOfDate = false
                 _state.update { current ->
-                    if (playback.seq <= current.playback.seq) {
+                    if (playback.seq < current.playback.seq) {
                         current
                     } else {
                         queueOutOfDate = playback.queueSeq != current.queue.seq
