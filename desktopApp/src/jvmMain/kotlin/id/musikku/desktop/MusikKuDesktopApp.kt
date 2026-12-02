@@ -290,6 +290,7 @@ fun MusikKuDesktopApp() {
     var selected by rememberSaveable { mutableStateOf(appSettings.startDestination) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var localPlaybackOverride by remember { mutableStateOf(false) }
     var loadedQueueItemId by remember { mutableStateOf<String?>(null) }
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val audioEngine = rememberDesktopAudioEngine()
@@ -301,8 +302,11 @@ fun MusikKuDesktopApp() {
             partyClient = partyClient,
             audioEngine = audioEngine,
             currentLocalTrack = {
-                queueController.snapshot().current?.takeIf { it.id == loadedQueueItemId }
+                queueController.snapshot().current?.takeIf {
+                    it.id == loadedQueueItemId && it.source == PlaybackSource.YOUTUBE_MUSIC
+                }
             },
+            isLocalFileOverride = { localPlaybackOverride },
             onNotice = { message ->
                 if (!message.isNullOrBlank()) playbackNotice = message
             },
@@ -317,10 +321,10 @@ fun MusikKuDesktopApp() {
     var seededPartyCode by remember { mutableStateOf<String?>(null) }
     val queueSnapshot = remember(queueRevision) { queueController.snapshot() }
     val activePartyTrack = partyState.playback.track?.toPlaybackQueueItem()
-    val displayedTrack = if (partyState.inParty) {
-        activePartyTrack ?: lastPartyDisplayTrack ?: queueSnapshot.current
-    } else {
-        lastPartyDisplayTrack ?: queueSnapshot.current
+    val displayedTrack = when {
+        localPlaybackOverride -> queueSnapshot.current
+        partyState.inParty -> activePartyTrack ?: lastPartyDisplayTrack ?: queueSnapshot.current
+        else -> lastPartyDisplayTrack ?: queueSnapshot.current
     }
     LaunchedEffect(
         partyState.code,
@@ -328,7 +332,7 @@ fun MusikKuDesktopApp() {
         partyState.playback.queueIndex,
         partyState.playback.startedBy,
     ) {
-        if (partyState.inParty) {
+        if (partyState.inParty && !localPlaybackOverride) {
             partyState.playback.track?.let { lastPartyDisplayTrack = it.toPlaybackQueueItem() }
         }
     }
@@ -337,6 +341,7 @@ fun MusikKuDesktopApp() {
         partyState.code,
         partyState.playback.track?.videoId,
         partyState.controlsLocked,
+        localPlaybackOverride,
         loadedQueueItemId,
         queueSnapshot.current?.id,
     ) {
@@ -609,6 +614,7 @@ fun MusikKuDesktopApp() {
     }
 
     fun playQueueItem(item: PlaybackQueueItem) {
+        localPlaybackOverride = item.source == PlaybackSource.LOCAL_FILE
         loadedQueueItemId = null
         currentFileName = item.title
         when (item.source) {
