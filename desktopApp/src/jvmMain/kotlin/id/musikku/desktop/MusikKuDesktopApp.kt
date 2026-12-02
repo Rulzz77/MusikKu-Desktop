@@ -333,17 +333,24 @@ fun MusikKuDesktopApp() {
         }
     }
     val lyricsPositionMs by audioEngine.player.currentPositionMillis.collectAsState()
-    LaunchedEffect(partyState.code, partyState.playback.track?.videoId) {
+    LaunchedEffect(
+        partyState.code,
+        partyState.playback.track?.videoId,
+        partyState.controlsLocked,
+        loadedQueueItemId,
+        queueSnapshot.current?.id,
+    ) {
         val code = partyState.code
         if (code == null) {
             seededPartyCode = null
         } else if (partyState.playback.track != null) {
             seededPartyCode = code
         } else if (seededPartyCode != code && !partyState.controlsLocked) {
-            seededPartyCode = code
-            val localTrack = queueController.snapshot().current
-                ?.takeIf { it.id == loadedQueueItemId && it.source == PlaybackSource.YOUTUBE_MUSIC }
+            val localTrack = queueSnapshot.current?.takeIf {
+                it.source == PlaybackSource.YOUTUBE_MUSIC && it.id == loadedQueueItemId
+            }
             if (localTrack != null) {
+                seededPartyCode = code
                 partyClient.setTrack(
                     track = PartyTrack(
                         videoId = localTrack.sourceId,
@@ -353,6 +360,9 @@ fun MusikKuDesktopApp() {
                     positionMs = audioEngine.player.currentPositionMillis.value.coerceAtLeast(0L),
                     isPlaying = audioEngine.player.state.value.isPlaying,
                 )
+            } else if (queueSnapshot.current == null || queueSnapshot.current?.source == PlaybackSource.LOCAL_FILE) {
+                // Local files do not have a portable catalogue ID; leave the room empty.
+                seededPartyCode = code
             }
         }
     }
