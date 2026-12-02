@@ -663,7 +663,7 @@ class DesktopPartyClient(
                             !allowedScheme ||
                             url.username.isNotEmpty() ||
                             url.password.isNotEmpty() ||
-                            (!localHost && PartyServerUrl.isPrivateOrSpecialHostname(url.host))
+                            (url.scheme == "https" && PartyServerUrl.isPrivateOrSpecialHostname(url.host))
                         ) {
                             throw IOException("Listen Together request target is not allowed")
                         }
@@ -694,7 +694,7 @@ internal object PartyServerUrl {
         require(scheme == "https" || (scheme == "http" && localHost)) {
             "Server Listen Together harus memakai HTTPS. HTTP hanya diizinkan untuk localhost."
         }
-        require(localHost || !isPrivateOrSpecialHostname(host)) {
+        require(scheme != "https" || !isPrivateOrSpecialHostname(host)) {
             "Server Listen Together tidak boleh memakai alamat lokal atau jaringan privat."
         }
         require(uri.port == -1 || uri.port in 1..65535) { "Port server Listen Together tidak valid." }
