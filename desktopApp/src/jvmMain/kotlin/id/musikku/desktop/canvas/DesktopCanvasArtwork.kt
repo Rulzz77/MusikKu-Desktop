@@ -60,6 +60,17 @@ internal fun isSafeCanvasMediaUrl(raw: String): Boolean = runCatching {
             uri.path.endsWith(".m3u8", ignoreCase = true))
 }.getOrDefault(false)
 
+internal fun isSafeArtworkImageUrl(raw: String): Boolean = runCatching {
+    if (raw.isBlank() || raw.length > 8_192) return false
+    val uri = URI(raw)
+    val path = uri.path.orEmpty()
+    uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.host.isNullOrBlank() &&
+        uri.userInfo == null &&
+        uri.port in setOf(-1, 443) &&
+        listOf(".jpg", ".jpeg", ".png", ".webp").any { path.endsWith(it, ignoreCase = true) }
+}.getOrDefault(false)
+
 internal fun buildTidalCanvasUrl(id: String): String? {
     val parts = id.split('-')
     if (parts.size != 5 || parts.any { !Regex("[A-Za-z0-9]+").matches(it) }) return null
