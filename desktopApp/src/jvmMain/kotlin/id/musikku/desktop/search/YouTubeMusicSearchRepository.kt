@@ -161,7 +161,7 @@ internal object YouTubeMusicSearchRepository {
         homeDiscoveryLock.withLock {
             val now = System.currentTimeMillis()
             if (!forceRefresh && homeDiscoveryCache.isNotEmpty() &&
-                now - homeDiscoveryCacheAt < HOME_DISCOVERY_CACHE_MS
+                isHomeDiscoveryCacheFresh(now, homeDiscoveryCacheAt)
             ) {
                 return@withLock homeDiscoveryCache
             }
@@ -207,7 +207,7 @@ internal object YouTubeMusicSearchRepository {
 
             if (loaded.isNotEmpty()) {
                 homeDiscoveryCache = loaded
-                homeDiscoveryCacheAt = now
+                homeDiscoveryCacheAt = System.currentTimeMillis()
                 loaded
             } else {
                 // Keep the last successful shelf visible if a manual refresh fails.
@@ -287,7 +287,6 @@ internal object YouTubeMusicSearchRepository {
         client.close()
     }
 
-    private const val HOME_DISCOVERY_CACHE_MS = 15 * 60 * 1000L
     private const val HOME_DISCOVERY_LIMIT = 8
 
     private val CLIENT_VERSION_PATTERN =
