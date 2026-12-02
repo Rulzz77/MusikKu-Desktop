@@ -223,7 +223,8 @@ fun MusikKuDesktopApp() {
             .onSuccess { summary ->
                 backupNotice = "Backup berhasil: " + summary.playlistCount + " playlist, " +
                     summary.trackCount + " lagu, " + summary.manualCorrectionCount +
-                    " koreksi Spotify. File: " + target.name
+                    " koreksi Spotify, " + summary.offlineTrackCount + " file offline (" +
+                    formatStorageSize(summary.offlineBytes) + "). File: " + target.name
             }
             .onFailure { failure ->
                 backupNotice = "Backup gagal: " + (failure.message ?: "kesalahan file")
@@ -240,6 +241,9 @@ fun MusikKuDesktopApp() {
             val summary = backupRepository.restoreBackup(selectedFile.toPath())
             playlists = libraryRepository.load()
             libraryError = null
+            offlineTracks = offlineRepository.load()
+            offlineStorageBytes = offlineRepository.summary().totalBytes
+            offlineNotice = null
             SpotifyPlaylistImporter.reloadManualMatches()
             libraryNotice = "Restore berhasil: " + summary.playlistCount + " playlist dan " +
                 summary.trackCount + " lagu dipulihkan."
@@ -2084,7 +2088,7 @@ private fun SettingsPage(
             ) {
                 Text("Backup & Restore", color = AccentPink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
-                    "Cadangkan playlist, referensi file lokal, dan koreksi manual Spotify. File audio di folder OfflineMusic tidak ikut disalin. Restore akan mengganti data Library saat ini.",
+                    "Cadangkan playlist, referensi file lokal, koreksi manual Spotify, dan seluruh salinan audio di OfflineMusic. Arsip dapat berukuran besar; pastikan ruang penyimpanan cukup.",
                     color = MutedText,
                     fontSize = 10.sp,
                     lineHeight = 16.sp,
