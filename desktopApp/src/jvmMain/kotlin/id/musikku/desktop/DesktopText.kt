@@ -159,6 +159,7 @@ private val englishText = mapOf(
     "Backup MusikKu (*.zip)" to "MusikKu backup (*.zip)",
     "Pilih file backup MusikKu" to "Choose a MusikKu backup file",
     "Tambahkan file audio ke playlist" to "Add audio files to playlist",
+    "Tambah ke antrian" to "Add to queue",
     "MusikKu akan menghentikan pemutaran sesuai pilihanmu." to "MusikKu will stop playback according to your selection.",
     "Aktif: berhenti setelah lagu selesai" to "Active: stop after the current track",
     "Berhenti setelah lagu selesai" to "Stop after the current track",
@@ -253,6 +254,7 @@ private val prefixTranslations = listOf(
     "PERLU DICEK (" to "NEEDS REVIEW (",
     "Putar " to "Play ",
     "Hapus " to "Remove ",
+    "Simpan " to "Save ",
     "Membaca " to "Reading ",
 );
 
