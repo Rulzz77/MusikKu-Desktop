@@ -97,6 +97,7 @@ import id.musikku.desktop.playback.PlaybackQueueItem
 import id.musikku.desktop.playback.PlaybackQueueSnapshot
 import id.musikku.desktop.playback.PlaybackRepeatMode
 import id.musikku.desktop.playback.PlaybackSource
+import id.musikku.desktop.playback.DesktopAutoMixMath
 import id.musikku.desktop.playback.SleepTimerController
 import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
@@ -115,6 +116,7 @@ import id.musikku.desktop.settings.DesktopSettingsRepository
 import id.musikku.desktop.canvas.DesktopCanvasArtworkPlayer
 import id.musikku.desktop.canvas.DesktopCanvasRepository
 import java.util.UUID
+import kotlin.math.roundToInt
 import java.awt.Desktop
 import java.net.URI
 import java.io.File
@@ -234,6 +236,7 @@ fun MusikKuDesktopApp() {
     var selected by rememberSaveable { mutableStateOf(appSettings.startDestination) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var loadedQueueItemId by remember { mutableStateOf<String?>(null) }
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val audioEngine = rememberDesktopAudioEngine()
     val scope = rememberCoroutineScope()
@@ -485,6 +488,7 @@ fun MusikKuDesktopApp() {
     }
 
     fun playQueueItem(item: PlaybackQueueItem) {
+        loadedQueueItemId = null
         currentFileName = item.title
         when (item.source) {
             PlaybackSource.YOUTUBE_MUSIC -> {
@@ -496,6 +500,7 @@ fun MusikKuDesktopApp() {
                             try {
                                 val stream = YouTubeMusicStreamResolver.resolve(item.sourceId)
                                 audioEngine.openRemoteStream(stream.url, stream.headers)
+                                loadedQueueItemId = item.id
                                 currentFileName = item.title
                                 playbackNotice = stream.bitrate
                                     ?.takeIf { it > 0 }
@@ -527,6 +532,7 @@ fun MusikKuDesktopApp() {
                 scope.launch {
                     try {
                         audioEngine.openLocalFile(file)
+                        loadedQueueItemId = item.id
                         currentFileName = audioEngine.player.mediaProperties.value?.title
                             ?.takeIf { it.isNotBlank() }
                             ?: file.nameWithoutExtension
@@ -658,9 +664,182 @@ fun MusikKuDesktopApp() {
     }
 
     val rootPlayerState by audioEngine.player.state.collectAsState()
-    LaunchedEffect(rootPlayerState.mediaStatus) {
-        if (rootPlayerState.mediaStatus == MediaStatus.Ended) {
-            if (sleepTimer.snapshot().afterTrack) {
+
+    LaunchedEffect(
+        appSettings.autoMixEnabled,
+        appSettings.autoPlayNext,
+        appSettings.crossfadeSeconds,
+        queueRevision,
+        queueSnapshot.current?.id,
+        loadedQueueItemId,
+        sleepTimerRevision,
+    ) {
+        val currentTrack = queueSnapshot.current
+        if (
+            !appSettings.autoMixEnabled ||
+            !appSettings.autoPlayNext ||
+            currentTrack == null ||
+            loadedQueueItemId != currentTrack.id ||
+            sleepTimer.snapshot().afterTrack ||
+            !audioEngine.canCrossfade
+        ) {
+            audioEngine.cancelPreparedStandby()
+            return@LaunchedEffect
+        }
+
+        val preparedTrack = queueController.nextForCrossfadePreview() ?: run {
+            audioEngine.cancelPreparedStandby()
+            return@LaunchedEffect
+        }
+        val originalCurrentId = currentTrack.id
+        var promoted = false
+
+        try {
+            var durationMillis: Long? = null
+            var waitedForDuration = 0
+            while (durationMillis == null && waitedForDuration < 200) {
+                if (queueController.snapshot().currentId != originalCurrentId) {
+                    return@LaunchedEffect
+                }
+                val activeState = audioEngine.player.state.value
+                if (
+                    activeState.mediaStatus == MediaStatus.Error ||
+                    activeState.mediaStatus == MediaStatus.Idle ||
+                    activeState.mediaStatus == MediaStatus.Released
+                ) {
+                    return@LaunchedEffect
+                }
+                durationMillis = audioEngine.player.mediaProperties.value?.durationMillis
+                if (durationMillis == null) {
+                    delay(100L)
+                    waitedForDuration++
+                }
+            }
+
+            val totalDuration = durationMillis ?: return@LaunchedEffect
+            val fadeDuration = appSettings.crossfadeSeconds * 1_000L
+            if (DesktopAutoMixMath.startPositionMillis(totalDuration, appSettings.crossfadeSeconds) == null) {
+                return@LaunchedEffect
+            }
+
+            when (preparedTrack.source) {
+                PlaybackSource.YOUTUBE_MUSIC -> {
+                    val stream = YouTubeMusicStreamResolver.resolve(preparedTrack.sourceId)
+                    audioEngine.prepareStandbyRemoteStream(stream.url, stream.headers)
+                }
+                PlaybackSource.LOCAL_FILE -> {
+                    audioEngine.prepareStandbyLocalFile(File(preparedTrack.sourceId))
+                }
+            }
+
+            val preparedDuration = audioEngine.standbyDurationMillis
+            if (
+                audioEngine.standbyFailed ||
+                !audioEngine.standbyReady ||
+                preparedDuration == null ||
+                preparedDuration <= fadeDuration ||
+                queueController.snapshot().currentId != originalCurrentId
+            ) {
+                return@LaunchedEffect
+            }
+
+            // Wait for the exact crossfade window. If the current track ends first,
+            // the ordinary auto-next handler remains responsible for the transition.
+            while (true) {
+                if (queueController.snapshot().currentId != originalCurrentId || audioEngine.standbyFailed) {
+                    return@LaunchedEffect
+                }
+                val activeState = audioEngine.player.state.value
+                if (
+                    activeState.mediaStatus == MediaStatus.Ended ||
+                    activeState.mediaStatus == MediaStatus.Error ||
+                    activeState.mediaStatus == MediaStatus.Idle
+                ) {
+                    return@LaunchedEffect
+                }
+                val remaining = totalDuration - audioEngine.player.currentPositionMillis.value
+                if (remaining <= fadeDuration) break
+                delay(100L)
+            }
+
+            if (!audioEngine.beginCrossfade()) return@LaunchedEffect
+
+            while (true) {
+                if (
+                    queueController.snapshot().currentId != originalCurrentId ||
+                    audioEngine.standbyFailed ||
+                    !audioEngine.standbyReady
+                ) {
+                    return@LaunchedEffect
+                }
+                val activeState = audioEngine.player.state.value
+                if (
+                    activeState.mediaStatus == MediaStatus.Error ||
+                    activeState.mediaStatus == MediaStatus.Idle ||
+                    activeState.mediaStatus == MediaStatus.Released
+                ) {
+                    return@LaunchedEffect
+                }
+
+                val progress = if (activeState.mediaStatus == MediaStatus.Ended) {
+                    1f
+                } else {
+                    DesktopAutoMixMath.progress(
+                        positionMillis = audioEngine.player.currentPositionMillis.value,
+                        durationMillis = totalDuration,
+                        crossfadeSeconds = appSettings.crossfadeSeconds,
+                    )
+                }
+                audioEngine.updateCrossfade(progress)
+                audioEngine.setCrossfadePlayback(
+                    activeState.isPlaying || activeState.mediaStatus == MediaStatus.Ended,
+                )
+                if (progress >= 1f) break
+                delay(50L)
+            }
+
+            val advancedTrack = queueController.advanceToCrossfadeItem(preparedTrack.id)
+                ?: return@LaunchedEffect
+            if (audioEngine.completeCrossfade()) {
+                promoted = true
+                loadedQueueItemId = advancedTrack.id
+                currentFileName = advancedTrack.title
+                playbackNotice = null
+                refreshQueue()
+            } else {
+                // Keep queue and playback in sync if a backend cannot promote a prepared player.
+                promoted = true
+                refreshQueue()
+                playQueueItem(advancedTrack)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // AutoMix is optional. Stream lookup or standby decoding failure falls back
+            // to the existing end-of-track auto-next path without interrupting current audio.
+        } finally {
+            if (!promoted) {
+                // Reset the prepared player only. The single end-state effect below
+                // owns fallback advancement after an aborted/failed crossfade.
+                audioEngine.abortCrossfade()
+            }
+        }
+    }
+
+    LaunchedEffect(
+        rootPlayerState.mediaStatus,
+        audioEngine.isCrossfading,
+        sleepTimerRevision,
+        appSettings.autoPlayNext,
+        loadedQueueItemId,
+    ) {
+        if (
+            rootPlayerState.mediaStatus == MediaStatus.Ended &&
+            loadedQueueItemId == queueController.snapshot().currentId
+        ) {
+            if (audioEngine.isCrossfading) {
+                // The prepared player is finishing the equal-power transition.
+            } else if (sleepTimer.snapshot().afterTrack) {
                 sleepTimer.cancel()
                 sleepTimerRevision += 1
                 audioEngine.stop()
@@ -2278,6 +2457,55 @@ private fun SettingsPage(
                         onCheckedChange = { enabled ->
                             onPreferencesChanged(preferences.copy(autoPlayNext = enabled))
                         },
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("AutoMix (crossfade)", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                        Text(
+                            "Campur lagu berikutnya secara halus sebelum lagu saat ini selesai.",
+                            color = MutedText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = preferences.autoMixEnabled,
+                        enabled = preferences.autoPlayNext,
+                        onCheckedChange = { enabled ->
+                            onPreferencesChanged(preferences.copy(autoMixEnabled = enabled))
+                        },
+                    )
+                }
+                if (preferences.autoMixEnabled) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Durasi crossfade",
+                            color = PrimaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            preferences.crossfadeSeconds.toString() + "s",
+                            color = MutedText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Slider(
+                        value = preferences.crossfadeSeconds.toFloat(),
+                        onValueChange = { seconds ->
+                            onPreferencesChanged(
+                                preferences.copy(crossfadeSeconds = seconds.roundToInt().coerceIn(3, 12)),
+                            )
+                        },
+                        valueRange = 3f..12f,
+                        steps = 8,
+                    )
+                    Text(
+                        "Crossfade hanya digunakan jika durasi kedua lagu diketahui dan lagu berikutnya sudah siap.",
+                        color = MutedText,
+                        fontSize = 9.sp,
+                        lineHeight = 14.sp,
                     )
                 }
                 preferencesNotice?.let { notice ->
