@@ -28,6 +28,9 @@ enum class DesktopLanguage(val storageValue: String) {
 
 internal val LocalDesktopLanguage = staticCompositionLocalOf { DesktopLanguage.INDONESIAN }
 
+/** True when decorative motion should be replaced with static presentation. */
+internal val LocalDesktopReduceMotion = staticCompositionLocalOf { false }
+
 /**
  * A single translation layer for every Compose text label in the Desktop UI.
  * The Indonesian strings remain the source of truth so older data and fallback
@@ -258,6 +261,8 @@ private val englishText = mapOf(
     "Sleep Timer" to "Sleep Timer",
     "Tampilan" to "Appearance",
     "Animasi" to "Animation",
+    "Kurangi animasi" to "Reduce motion",
+    "Gunakan artwork statis dan hentikan scroll lirik yang halus. Crossfade audio tetap berjalan." to "Use static artwork and disable smooth lyric scrolling. Audio crossfade remains enabled.",
     "Dark" to "Dark",
     "Light" to "Light",
     "Bahasa Indonesia" to "Indonesian",

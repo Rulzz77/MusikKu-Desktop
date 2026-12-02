@@ -39,6 +39,7 @@ class DesktopSettingsRepositoryTest {
                 audioOutputDevice = "wasapi/{0.0.0.00000000}.{a1b2}",
                 equalizerEnabled = true,
                 equalizerBands = listOf(4f, 2f, 1f, 0f, -1f, -2f, -1f, 0f, 2f, 3f),
+                reduceMotion = true,
             )
 
             repository.save(expected)
@@ -248,6 +249,36 @@ class DesktopSettingsRepositoryTest {
             assertFailsWith<IllegalArgumentException> {
                 DesktopSettingsRepository(file).load()
             }
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun legacySettingsKeepReducedMotionDisabledByDefault() {
+        val directory = Files.createTempDirectory("musikku-settings-legacy-reduced-motion")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":0.7,"startDestination":"Home","autoPlayNext":true}""",
+            )
+
+            assertFalse(DesktopSettingsRepository(file).load().reduceMotion)
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun savesAndRestoresReducedMotionPreference() {
+        val directory = Files.createTempDirectory("musikku-settings-reduced-motion")
+        try {
+            val file = directory.resolve("settings.json")
+            val repository = DesktopSettingsRepository(file)
+            repository.save(DesktopSettings(reduceMotion = true))
+
+            assertEquals(true, DesktopSettingsRepository(file).load().reduceMotion)
         } finally {
             directory.toFile().deleteRecursively()
         }

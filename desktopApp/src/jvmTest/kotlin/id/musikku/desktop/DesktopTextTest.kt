@@ -254,4 +254,23 @@ class DesktopTextTest {
         )
     }
 
+    @Test
+    fun translatesReducedMotionSettingsAndExplainsAudioCrossfadeRemainsEnabled() {
+        assertEquals(
+            "Reduce motion",
+            translateDesktopText("Kurangi animasi", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Use static artwork and disable smooth lyric scrolling. Audio crossfade remains enabled.",
+            translateDesktopText(
+                "Gunakan artwork statis dan hentikan scroll lirik yang halus. Crossfade audio tetap berjalan.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+        assertEquals(
+            "Kurangi animasi",
+            translateDesktopText("Kurangi animasi", DesktopLanguage.INDONESIAN),
+        )
+    }
+
 }

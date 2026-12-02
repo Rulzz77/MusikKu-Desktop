@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.musikku.desktop.LocalDesktopReduceMotion
 import id.musikku.desktop.playback.PlaybackQueueItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -79,9 +80,16 @@ fun LyricsPage(
 
     val lines = lyrics?.lines.orEmpty()
     val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }
-    LaunchedEffect(activeIndex, lines.size) {
+    val reduceMotion = LocalDesktopReduceMotion.current
+    LaunchedEffect(activeIndex, lines.size, reduceMotion) {
         if (activeIndex >= 0 && lines.isNotEmpty()) {
-            runCatching { listState.animateScrollToItem(activeIndex) }
+            runCatching {
+                if (reduceMotion) {
+                    listState.scrollToItem(activeIndex)
+                } else {
+                    listState.animateScrollToItem(activeIndex)
+                }
+            }
         }
     }
 
