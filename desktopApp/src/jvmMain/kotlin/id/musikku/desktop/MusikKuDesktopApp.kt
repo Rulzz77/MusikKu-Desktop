@@ -1087,8 +1087,9 @@ fun MusikKuDesktopApp() {
         partyState.code,
         partyState.playback.autoplayEnabled,
         partyState.you?.isHost,
+        localPlaybackOverride,
     ) {
-        if (rootPlayerState.mediaStatus == MediaStatus.Ended && partyState.inParty) {
+        if (rootPlayerState.mediaStatus == MediaStatus.Ended && partyState.inParty && !localPlaybackOverride) {
             if (sleepTimer.snapshot().afterTrack) {
                 sleepTimer.cancel()
                 sleepTimerRevision += 1
@@ -1118,7 +1119,20 @@ fun MusikKuDesktopApp() {
                 val next = queueController.next(autoAdvance = true)
                 refreshQueue()
                 if (next != null) {
-                    playQueueItem(next)
+                    if (partyState.inParty && next.source == PlaybackSource.YOUTUBE_MUSIC) {
+                        if (partyState.controlsLocked) {
+                            playbackNotice = "Kontrol pemutaran sedang dipegang host room."
+                        } else {
+                            localPlaybackOverride = false
+                            partyClient.setTrack(
+                                PartyTrack(next.sourceId, next.title, next.artist),
+                                positionMs = 0L,
+                                isPlaying = true,
+                            )
+                        }
+                    } else {
+                        playQueueItem(next)
+                    }
                 } else {
                     playbackNotice = "Antrian selesai."
                 }
