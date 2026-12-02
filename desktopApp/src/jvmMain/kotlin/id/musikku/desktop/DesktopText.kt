@@ -127,7 +127,7 @@ private val englishText = mapOf(
     "AutoMix (crossfade)" to "AutoMix (crossfade)",
     "Campur lagu berikutnya secara halus sebelum lagu saat ini selesai." to "Blend the next track smoothly before the current track ends.",
     "Durasi crossfade" to "Crossfade duration",
-    "Crossfade hanya digunakan untuk lagu dengan durasi yang diketahui dan antrean berikutnya yang siap." to "Crossfade is used only when the current track duration is known and the next queued track is ready.",
+    "Crossfade hanya digunakan jika durasi kedua lagu diketahui dan lagu berikutnya sudah siap." to "Crossfade is used only when both track durations are known and the next track is ready.",
     "Putar lagu berikutnya otomatis saat lagu selesai." to "Automatically play the next track when the current one ends.",
     "Pengaturan gagal" to "Settings error",
     "Data & penyimpanan" to "Data & storage",
