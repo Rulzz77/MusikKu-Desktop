@@ -23,6 +23,7 @@ data class DesktopSettings(
     val startDestination: String = HOME_DESTINATION,
     val autoPlayNext: Boolean = true,
     val theme: String = DARK_THEME,
+    val language: String = INDONESIAN_LANGUAGE,
 ) {
     fun validate(): DesktopSettings {
         require(preferredVolume.isFinite() && preferredVolume in 0f..1f) {
@@ -34,6 +35,9 @@ data class DesktopSettings(
         require(theme in SUPPORTED_THEMES) {
             "Tema aplikasi yang dipilih belum didukung."
         }
+        require(language in SUPPORTED_LANGUAGES) {
+            "Bahasa aplikasi yang dipilih belum didukung."
+        }
         return this
     }
 
@@ -41,6 +45,9 @@ data class DesktopSettings(
         const val HOME_DESTINATION = "Home"
         const val DARK_THEME = "Dark"
         const val LIGHT_THEME = "Light"
+        const val INDONESIAN_LANGUAGE = "id"
+        const val ENGLISH_LANGUAGE = "en"
+        val SUPPORTED_LANGUAGES = setOf(INDONESIAN_LANGUAGE, ENGLISH_LANGUAGE)
         val SUPPORTED_DESTINATIONS = setOf(HOME_DESTINATION, "Search", "Library")
         val SUPPORTED_THEMES = setOf(DARK_THEME, LIGHT_THEME)
     }
@@ -77,6 +84,7 @@ class DesktopSettingsRepository(
             autoPlayNext = root.boolean("autoPlayNext")
                 ?: error("Preferensi auto-next tidak valid di file pengaturan."),
             theme = root.string("theme") ?: DesktopSettings.DARK_THEME,
+            language = root.string("language") ?: DesktopSettings.INDONESIAN_LANGUAGE,
         )
         return settings.validate()
     }
@@ -90,6 +98,7 @@ class DesktopSettingsRepository(
             put("startDestination", JsonPrimitive(settings.startDestination))
             put("autoPlayNext", JsonPrimitive(settings.autoPlayNext))
             put("theme", JsonPrimitive(settings.theme))
+            put("language", JsonPrimitive(settings.language))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent
