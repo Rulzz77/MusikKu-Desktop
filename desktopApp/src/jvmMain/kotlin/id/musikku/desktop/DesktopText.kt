@@ -248,6 +248,43 @@ private val englishText = mapOf(
     "Antrian selesai." to "The queue has ended.",
     "Library dan koreksi manual Spotify saat ini akan diganti dengan data dari " to "The current library and Spotify manual matches will be replaced with data from ",
     ". File musik asli tidak disalin; file lokal tetap memakai lokasi lamanya." to ". Original music files are not copied; local files keep their existing locations.",
+    "DENGARKAN MUSIK BERSAMA" to "LISTEN TOGETHER",
+    "Satu room, satu momen." to "One room, one moment.",
+    "Buat room atau gabung memakai kode. Setiap perangkat tetap memutar audio dari sumbernya sendiri." to "Create a room or join with a code. Each device keeps playing audio from its own source.",
+    "IDENTITAS PERANGKAT" to "DEVICE IDENTITY",
+    "Tanpa login Google atau akun musik." to "No Google or music account sign-in required.",
+    "Nama yang ditampilkan" to "Display name",
+    "Server khusus (opsional)" to "Custom server (optional)",
+    "Kosongkan untuk memakai server MusikKu" to "Leave blank to use the MusikKu server",
+    "Simpan pengaturan" to "Save settings",
+    "BUAT ROOM" to "CREATE A ROOM",
+    "Mulai sesi mendengarkan baru." to "Start a new listening session.",
+    "Room mendukung hingga 5 perangkat." to "Rooms support up to 5 devices.",
+    "Buat room baru" to "Create room",
+    "GABUNG ROOM" to "JOIN A ROOM",
+    "Masukkan kode dari temanmu." to "Enter a code from a friend.",
+    "Kode room" to "Room code",
+    "Gabung sekarang" to "Join now",
+    "Menghubungkan ke room..." to "Connecting to room...",
+    "Koneksi Listen Together menggunakan server online. Party tidak menyinkronkan file audio lokal yang tidak memiliki ID katalog bersama." to "Listen Together uses an online server. Local audio files without a shared catalogue ID cannot be synchronized.",
+    "ROOM AKTIF" to "ACTIVE ROOM",
+    "Terhubung" to "Connected",
+    "Menghubungkan" to "Connecting",
+    "Terputus" to "Disconnected",
+    "Salin kode" to "Copy code",
+    "Keluar room" to "Leave room",
+    "ANGGOTA ROOM" to "ROOM MEMBERS",
+    "Host" to "Host",
+    "Anggota" to "Member",
+    "Menyambung kembali" to "Reconnecting",
+    "Menunggu anggota lain bergabung." to "Waiting for others to join.",
+    "PEMUTARAN BERSAMA" to "SHARED PLAYBACK",
+    "Belum ada lagu yang dipilih di room" to "No track has been selected in this room",
+    "Kode room berhasil disalin." to "Room code copied.",
+    "Pengaturan Listen Together disimpan." to "Listen Together settings saved.",
+    "Room berhasil dibuat." to "Room created successfully.",
+    "Berhasil bergabung ke room." to "Joined the room successfully.",
+    "Kamu sudah keluar dari room." to "You left the room.",
 );
 
 private val prefixTranslations = listOf(
@@ -290,6 +327,8 @@ private val indonesianText = mapOf(
     "Library" to "Koleksi",
     "Offline" to "Offline",
     "Settings" to "Pengaturan",
+    "Listen Together" to "Dengar Bareng",
+    "LISTEN WITH FRIENDS" to "DENGARKAN BERSAMA",
     "All" to "Semua",
     "Songs" to "Lagu",
     "Albums" to "Album",
@@ -312,6 +351,9 @@ internal fun translateDesktopText(value: String, language: DesktopLanguage): Str
         }
     }
 
+    Regex("""^(\d+) / (\d+) anggota$""").matchEntire(value)?.let {
+        return "${it.groupValues[1]} / ${it.groupValues[2]} members"
+    }
     Regex("""^(\d+) hasil ditemukan$""").matchEntire(value)?.let {
         return "${it.groupValues[1]} results found"
     }

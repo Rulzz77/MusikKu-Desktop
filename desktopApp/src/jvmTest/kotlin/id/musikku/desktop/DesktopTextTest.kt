@@ -93,6 +93,29 @@ class DesktopTextTest {
     }
 
     @Test
+    fun translatesListenTogetherPageForEnglishUsers() {
+        assertEquals("LISTEN TOGETHER", translateDesktopText("DENGARKAN MUSIK BERSAMA", DesktopLanguage.ENGLISH))
+        assertEquals("Display name", translateDesktopText("Nama yang ditampilkan", DesktopLanguage.ENGLISH))
+        assertEquals("Create room", translateDesktopText("Buat room baru", DesktopLanguage.ENGLISH))
+        assertEquals("Join now", translateDesktopText("Gabung sekarang", DesktopLanguage.ENGLISH))
+        assertEquals("Room created successfully.", translateDesktopText("Room berhasil dibuat.", DesktopLanguage.ENGLISH))
+    }
+
+    @Test
+    fun translatesListenTogetherNavigationForIndonesianUsers() {
+        assertEquals("Dengar Bareng", translateDesktopText("Listen Together", DesktopLanguage.INDONESIAN))
+        assertEquals("DENGARKAN BERSAMA", translateDesktopText("LISTEN WITH FRIENDS", DesktopLanguage.INDONESIAN))
+    }
+
+    @Test
+    fun translatesDynamicPartyMemberCounts() {
+        assertEquals(
+            "3 / 5 members",
+            translateDesktopText("3 / 5 anggota", DesktopLanguage.ENGLISH),
+        )
+    }
+
+    @Test
     fun unknownStoredLanguageFallsBackToIndonesian() {
         assertEquals(DesktopLanguage.INDONESIAN, DesktopLanguage.fromStoredValue("fr"))
     }
