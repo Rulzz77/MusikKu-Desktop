@@ -24,7 +24,7 @@ private const val PARTY_STREAM_LOAD_TIMEOUT_MS = 30_000L
 private const val PARTY_START_POLL_MS = 80L
 
 internal fun partySyncRequiresSeek(driftMs: Long): Boolean =
-    abs(driftMs) > PARTY_SYNC_DRIFT_LIMIT_MS
+    driftMs > PARTY_SYNC_DRIFT_LIMIT_MS || driftMs < -PARTY_SYNC_DRIFT_LIMIT_MS
 
 internal fun partySyncMayStart(
     isPlaying: Boolean,
@@ -67,6 +67,7 @@ internal class DesktopPartyPlaybackSynchronizer(
     private var requestedTrackKey: String? = null
     private var activeTrackKey: String? = null
     private var activeTrackVideoId: String? = null
+    private var awaitingScheduledStart = false
     private var loadJob: Job? = null
     private var reconcileJob: Job? = null
     private val stateJob = scope.launch {
@@ -80,6 +81,7 @@ internal class DesktopPartyPlaybackSynchronizer(
                 requestedTrackKey = null
                 activeTrackKey = null
                 activeTrackVideoId = null
+                awaitingScheduledStart = false
                 loadJob?.cancel()
                 loadJob = null
                 reconcileJob?.cancel()
@@ -93,6 +95,7 @@ internal class DesktopPartyPlaybackSynchronizer(
             requestedTrackKey = null
             activeTrackKey = null
             activeTrackVideoId = null
+            awaitingScheduledStart = false
             loadJob?.cancel()
             loadJob = null
             reconcileJob?.cancel()
@@ -131,6 +134,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         reconcileJob?.cancel()
         requestedTrackKey = key
         activeTrackKey = null
+        awaitingScheduledStart = true
         loadJob = scope.launch {
             try {
                 val matchingLocalItem = currentLocalTrack()
@@ -210,6 +214,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         // A pause is authoritative even while the socket is resampling its
         // clock. The position is only sought after the first trustworthy pong.
         if (!playback.isPlaying) {
+            awaitingScheduledStart = false
             if (player.state.value.playWhenReady) player.pause()
             if (latest.clockSynced) {
                 val target = partyClient.partyPositionMs() ?: return
@@ -223,7 +228,10 @@ internal class DesktopPartyPlaybackSynchronizer(
 
         // A playing snapshot may have an old anchor. Never seek to that guess;
         // the first ping/pong turns it into a position on this device's clock.
-        if (!latest.clockSynced) return
+        if (!latest.clockSynced) {
+            if (awaitingScheduledStart && player.state.value.playWhenReady) player.pause()
+            return
+        }
 
         val target = partyClient.partyPositionMs() ?: return
         val current = player.currentPositionMillis.value
@@ -231,7 +239,8 @@ internal class DesktopPartyPlaybackSynchronizer(
             audioEngine.seekTo(target)
         }
 
-        if (!player.state.value.playWhenReady) {
+        if (awaitingScheduledStart || !player.state.value.playWhenReady) {
+            if (player.state.value.playWhenReady) player.pause()
             // The server schedules resumes slightly ahead. Keep this device
             // paused until that shared instant rather than starting on packet arrival.
             while (true) {
@@ -264,6 +273,7 @@ internal class DesktopPartyPlaybackSynchronizer(
             )
             if (finalKey != expectedTrackKey) return
             player.play()
+            awaitingScheduledStart = false
         }
     }
 
@@ -276,6 +286,7 @@ internal class DesktopPartyPlaybackSynchronizer(
         requestedTrackKey = null
         activeTrackKey = null
         activeTrackVideoId = null
+        awaitingScheduledStart = false
         partyCode = null
     }
 }
