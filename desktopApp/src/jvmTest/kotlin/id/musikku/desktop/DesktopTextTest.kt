@@ -243,4 +243,15 @@ class DesktopTextTest {
         )
     }
 
+    @Test
+    fun translatesEqualizerClippingWarning() {
+        assertEquals(
+            "Positive gain can cause clipping. Lower the volume if the sound starts to distort.",
+            translateDesktopText(
+                "Gain positif dapat menyebabkan clipping. Turunkan volume jika suara mulai pecah.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+    }
+
 }
