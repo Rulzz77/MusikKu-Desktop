@@ -19,7 +19,7 @@ jobs:
     name: Build and publish Windows pre-release
     runs-on: windows-latest
     env:
-      RELEASE_TAG: v0.1.0-beta.2
+      RELEASE_TAG: v0.1.1-beta.2
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout release source
@@ -129,7 +129,7 @@ jobs:
           $exe = $packages | Where-Object Extension -eq ".exe" | Select-Object -First 1
           $notes = Join-Path $env:RUNNER_TEMP "release-notes.md"
           @'
-          ## MusikKu Desktop v0.1.0-beta.2
+          ## MusikKu Desktop v0.1.1-beta.2
 
           **Windows x64 pre-release.** This build includes the latest merged Desktop feature set.
 
@@ -159,5 +159,5 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:RELEASE_TAG" @assets --clobber
           } else {
-            gh release create "$env:RELEASE_TAG" @assets --target "$env:GITHUB_SHA" --title "MusikKu Desktop v0.1.0-beta.2" --notes-file $notes --prerelease
+            gh release create "$env:RELEASE_TAG" @assets --target "$env:GITHUB_SHA" --title "MusikKu Desktop v0.1.1-beta.2" --notes-file $notes --prerelease
           }
