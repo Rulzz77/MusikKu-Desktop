@@ -285,6 +285,11 @@ private val englishText = mapOf(
     "Room berhasil dibuat." to "Room created successfully.",
     "Berhasil bergabung ke room." to "Joined the room successfully.",
     "Kamu sudah keluar dari room." to "You left the room.",
+    "Antrean room" to "Room queue",
+    "Antrean room masih kosong. Tambahkan lagu dari pencarian." to "The room queue is empty. Add tracks from search.",
+    "Lagu tanpa judul" to "Untitled track",
+    "DIPUTAR" to "PLAYING",
+    "Host sedang memegang kontrol pemutaran room." to "The host currently controls room playback.",
 );
 
 private val prefixTranslations = listOf(
