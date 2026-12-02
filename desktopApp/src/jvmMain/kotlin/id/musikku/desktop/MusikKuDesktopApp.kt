@@ -1246,28 +1246,28 @@ fun MusikKuDesktopApp() {
                     PlayerDock(
                         engine = audioEngine,
                         currentTrack = displayedTrack,
-                        fallbackTitle = if (partyState.inParty) {
-                            partyState.playback.track?.title ?: currentFileName
-                        } else {
-                            lastPartyDisplayTrack?.title ?: currentFileName
+                        fallbackTitle = when {
+                            localPlaybackOverride -> currentFileName
+                            partyState.inParty -> partyState.playback.track?.title ?: currentFileName
+                            else -> lastPartyDisplayTrack?.title ?: currentFileName
                         },
                         notice = playbackNotice,
-                        queueCount = if (partyState.inParty) partyState.queue.items.size else queueSnapshot.queue.size,
+                        queueCount = if (partyState.inParty && !localPlaybackOverride) partyState.queue.items.size else queueSnapshot.queue.size,
                         shuffleEnabled = queueSnapshot.shuffleEnabled,
                         repeatMode = queueSnapshot.repeatMode,
-                        canPrevious = if (partyState.inParty) {
+                        canPrevious = if (partyState.inParty && !localPlaybackOverride) {
                             !partyState.controlsLocked && partyState.playback.queueIndex > 0
                         } else {
                             queueSnapshot.history.isNotEmpty()
                         },
-                        canNext = if (partyState.inParty) {
+                        canNext = if (partyState.inParty && !localPlaybackOverride) {
                             !partyState.controlsLocked && partyState.queue.items.isNotEmpty() &&
                                 (partyState.playback.queueIndex < 0 || partyState.playback.queueIndex < partyState.queue.items.lastIndex)
                         } else {
                             queueSnapshot.canPlayNext
                         },
-                        partyActive = partyState.inParty,
-                        controlsLocked = partyState.controlsLocked,
+                        partyActive = partyState.inParty && !localPlaybackOverride,
+                        controlsLocked = partyState.controlsLocked && !localPlaybackOverride,
                         onPrevious = playPrevious,
                         onNext = playNext,
                         onTogglePlayback = togglePlayback,
