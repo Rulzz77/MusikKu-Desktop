@@ -15,7 +15,7 @@ Player lokal menyediakan:
 
 Backend MPV Desktop mendukung banyak format audio termasuk MP3, AAC, FLAC, Opus, AC-3/E-AC-3 dan format lain yang tercantum di dokumentasi upstream. Hasil pemutaran masih perlu validasi suara pada perangkat Windows fisik.
 
-Pencarian YouTube Music dan jalur stream langsung sudah diimplementasikan dalam kode. Playlist lokal juga sudah dapat dibuat, diisi dari hasil pencarian, dibuka, dan diubah tanpa login; data disimpan pada folder AppData pengguna Windows. Validasi pemutaran stream nyata dan penyimpanan pada instalasi Windows masih perlu dilakukan. Spotify Import, queue, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
+Pencarian YouTube Music dan jalur stream langsung sudah diimplementasikan dalam kode. Playlist lokal dapat menyimpan lagu YouTube Music serta referensi ke beberapa file audio dari komputer tanpa login. File audio tidak disalin ke folder aplikasi; playlist menyimpan lokasi file aslinya, sehingga file tidak tersedia bila dipindah atau dihapus. Queue, riwayat, shuffle, dan repeat juga sudah tersedia dalam kode. Validasi pemutaran stream nyata, transisi antrian, dan penyimpanan pada instalasi Windows masih perlu dilakukan. Spotify Import, lyrics, Canvas, downloads, AutoMix, dan Listen Together belum diaktifkan.
 
 ## Teknologi
 
@@ -36,7 +36,7 @@ Pencarian YouTube Music dan jalur stream langsung sudah diimplementasikan dalam 
    gradle :desktopApp:run
    ```
 
-Gunakan tombol folder di player dock atau tombol **Buka file lokal** di Home untuk memilih audio.
+Gunakan tombol folder di player dock atau tombol **Buka file lokal** di Home untuk memilih audio. Dari Library, buka playlist lalu pilih **Tambah file lokal** untuk memasukkan beberapa file audio sekaligus ke playlist.
 
 ## Installer Windows
 

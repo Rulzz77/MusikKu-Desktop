@@ -244,14 +244,26 @@ fun MusicSearchEntry.Track.toPlaybackQueueItem(): PlaybackQueueItem = PlaybackQu
     sourceId = videoId,
 )
 
-fun DesktopSavedTrack.toPlaybackQueueItem(): PlaybackQueueItem = PlaybackQueueItem(
-    id = "youtube:" + videoId,
-    title = title,
-    artist = artist,
-    durationText = durationText,
-    source = PlaybackSource.YOUTUBE_MUSIC,
-    sourceId = videoId,
-)
+fun DesktopSavedTrack.toPlaybackQueueItem(): PlaybackQueueItem {
+    val youtubeId = videoId?.takeIf(String::isNotBlank)
+    if (youtubeId != null) {
+        return PlaybackQueueItem(
+            id = "youtube:$youtubeId",
+            title = title,
+            artist = artist,
+            durationText = durationText,
+            source = PlaybackSource.YOUTUBE_MUSIC,
+            sourceId = youtubeId,
+        )
+    }
+
+    val file = File(requireNotNull(localPath))
+    return file.toPlaybackQueueItem().copy(
+        title = title,
+        artist = artist,
+        durationText = durationText,
+    )
+}
 
 fun File.toPlaybackQueueItem(): PlaybackQueueItem {
     val normalizedPath = runCatching { canonicalFile.absolutePath }

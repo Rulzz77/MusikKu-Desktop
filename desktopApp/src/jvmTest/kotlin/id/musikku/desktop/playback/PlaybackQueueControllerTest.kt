@@ -115,6 +115,28 @@ class PlaybackQueueControllerTest {
     }
 
     @Test
+    fun savedLocalFileTrackConvertsToLocalPlaybackQueueItem() {
+        val file = java.nio.file.Files.createTempFile("musikku-queue-local", ".flac").toFile()
+        try {
+            val saved = id.musikku.desktop.library.DesktopSavedTrack(
+                localPath = file.canonicalPath,
+                title = "Local Track",
+                artist = "File lokal",
+                durationText = null,
+                addedAtEpochMillis = 1L,
+            )
+
+            val item = saved.toPlaybackQueueItem()
+
+            assertEquals(PlaybackSource.LOCAL_FILE, item.source)
+            assertEquals("Local Track", item.title)
+            assertEquals(file.canonicalPath, item.sourceId)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun currentTrackCannotBeRemovedButUpcomingCanBeCleared() {
         val controller = PlaybackQueueController()
         val first = track("first")
