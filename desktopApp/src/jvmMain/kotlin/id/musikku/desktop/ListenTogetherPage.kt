@@ -56,6 +56,7 @@ import com.google.zxing.client.j2se.MatrixToImageWriter
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import id.musikku.desktop.party.DesktopPartyClient
+import id.musikku.desktop.party.DesktopPartyInvite
 import id.musikku.desktop.party.DesktopPartyState
 import id.musikku.desktop.party.PartyConnection
 import kotlinx.coroutines.CancellationException
