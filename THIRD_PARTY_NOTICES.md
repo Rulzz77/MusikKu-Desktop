@@ -29,9 +29,21 @@ These dependencies are used for guest playback extraction. MusikKu Desktop does 
 
 MediaMP build scripts and the Windows dependency matrix are in its pinned source tree, especially [mediamp-mpv/dependency.md](https://github.com/open-ani/mediamp/blob/v0.5.3/mediamp-mpv/dependency.md) and [.gitmodules](https://github.com/open-ani/mediamp/blob/v0.5.3/.gitmodules). The Windows runtime also includes supporting MSYS2 UCRT64 libraries; their upstream project names and build integration are documented in that dependency matrix.
 
+## Webcam QR scanning and QR decoding
+
+The optional Desktop webcam QR scanner uses these third-party components:
+
+- [Webcam Capture](https://github.com/sarxos/webcam-capture), version `0.3.12`, MIT. The project license is included in [licenses/MIT-webcam-capture.txt](licenses/MIT-webcam-capture.txt).
+- [Webcam Capture Native Driver](https://github.com/eduramiba/webcam-capture-driver-native), version `1.3.1`, Apache-2.0. Its Windows runtime uses Microsoft Media Foundation by default and includes a DirectShow fallback.
+- [ZXing](https://github.com/zxing/zxing), version `3.5.3`, Apache-2.0, for QR generation and decoding.
+- [JNA](https://github.com/java-native-access/jna), version `5.18.1`, Apache-2.0, and JNA Platform, used by the native webcam driver.
+
+The camera is not opened during application startup. The user explicitly starts scanning from the Listen Together page; the camera is closed when the scan succeeds, fails, is cancelled, or the dialog closes. QR data is decoded locally and is not uploaded to a third-party QR service.
+
 ## Other licenses
 
-- The MediaMP wrapper is Apache-2.0. A copy is in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt).
+- The MediaMP wrapper, Webcam Capture Native Driver, ZXing, and JNA are Apache-2.0. A copy is in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt).
+- Webcam Capture is MIT. Its license text is in [licenses/MIT-webcam-capture.txt](licenses/MIT-webcam-capture.txt).
 - LGPL-2.1 text is in [licenses/LGPL-2.1.txt](licenses/LGPL-2.1.txt).
 - The project GPL-3.0-only text is in [LICENSE](LICENSE).
 

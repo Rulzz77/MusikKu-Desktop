@@ -166,4 +166,27 @@ class DesktopTextTest {
         )
     }
 
+    @Test
+    fun translatesWebcamQrScannerControls() {
+        assertEquals(
+            "Scan QR using webcam",
+            translateDesktopText("Pindai QR lewat kamera", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "SCAN QR WITH WEBCAM",
+            translateDesktopText("PINDAI QR DENGAN WEBCAM", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Start scanning",
+            translateDesktopText("Mulai pemindaian", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "The webcam could not be opened. Close other apps using the camera.",
+            translateDesktopText(
+                "Webcam tidak dapat dibuka. Tutup aplikasi lain yang sedang memakai kamera.",
+                DesktopLanguage.ENGLISH,
+            ),
+        )
+    }
+
 }

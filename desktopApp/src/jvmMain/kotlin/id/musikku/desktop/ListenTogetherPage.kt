@@ -78,6 +78,7 @@ fun ListenTogetherPage(
     var serverUrl by remember(client) { mutableStateOf(client.customServerUrl) }
     var roomCode by remember { mutableStateOf("") }
     var inviteServerOverride by remember { mutableStateOf<String?>(null) }
+    var showQrCamera by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -280,6 +281,13 @@ fun ListenTogetherPage(
                             singleLine = true,
                         )
                         OutlinedButton(
+                            onClick = { showQrCamera = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                        ) {
+                            Text("Pindai QR lewat kamera")
+                        }
+                        OutlinedButton(
                             onClick = {
                                 runCatching { choosePartyInviteImage() }
                                     .onSuccess { invite ->
@@ -346,6 +354,19 @@ fun ListenTogetherPage(
             "Koneksi Listen Together menggunakan server online. Party tidak menyinkronkan file audio lokal yang tidak memiliki ID katalog bersama.",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    if (showQrCamera) {
+        PartyQrCameraDialog(
+            onDismissRequest = { showQrCamera = false },
+            onInvite = { invite ->
+                roomCode = invite.code
+                inviteServerOverride = invite.serverUrl
+                serverUrl = invite.serverUrl
+                notice = "QR undangan berhasil dibaca. Kode dan server siap digunakan."
+                showQrCamera = false
+            },
         )
     }
 }

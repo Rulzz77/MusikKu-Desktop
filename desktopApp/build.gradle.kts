@@ -23,6 +23,9 @@ kotlin {
                 implementation("io.ktor:ktor-client-websockets:3.6.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+                // Native Windows Media Foundation / DirectShow webcam capture.
+                implementation("com.github.sarxos:webcam-capture:0.3.12")
+                implementation("io.github.eduramiba:webcam-capture-driver-native:1.3.1")
                 implementation("com.google.zxing:core:3.5.3")
                 implementation("com.google.zxing:javase:3.5.3")
                 implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.0")
