@@ -236,6 +236,7 @@ fun MusikKuDesktopApp() {
     var selected by rememberSaveable { mutableStateOf(appSettings.startDestination) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var loadedQueueItemId by remember { mutableStateOf<String?>(null) }
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val audioEngine = rememberDesktopAudioEngine()
     val scope = rememberCoroutineScope()
@@ -487,6 +488,7 @@ fun MusikKuDesktopApp() {
     }
 
     fun playQueueItem(item: PlaybackQueueItem) {
+        loadedQueueItemId = null
         currentFileName = item.title
         when (item.source) {
             PlaybackSource.YOUTUBE_MUSIC -> {
@@ -498,6 +500,7 @@ fun MusikKuDesktopApp() {
                             try {
                                 val stream = YouTubeMusicStreamResolver.resolve(item.sourceId)
                                 audioEngine.openRemoteStream(stream.url, stream.headers)
+                                loadedQueueItemId = item.id
                                 currentFileName = item.title
                                 playbackNotice = stream.bitrate
                                     ?.takeIf { it > 0 }
@@ -529,6 +532,7 @@ fun MusikKuDesktopApp() {
                 scope.launch {
                     try {
                         audioEngine.openLocalFile(file)
+                        loadedQueueItemId = item.id
                         currentFileName = audioEngine.player.mediaProperties.value?.title
                             ?.takeIf { it.isNotBlank() }
                             ?: file.nameWithoutExtension
@@ -667,12 +671,16 @@ fun MusikKuDesktopApp() {
         appSettings.crossfadeSeconds,
         queueRevision,
         queueSnapshot.current?.id,
+        loadedQueueItemId,
+        sleepTimerRevision,
     ) {
         val currentTrack = queueSnapshot.current
         if (
             !appSettings.autoMixEnabled ||
             !appSettings.autoPlayNext ||
             currentTrack == null ||
+            loadedQueueItemId != currentTrack.id ||
+            sleepTimer.snapshot().afterTrack ||
             !audioEngine.canCrossfade
         ) {
             audioEngine.cancelPreparedStandby()
@@ -723,14 +731,14 @@ fun MusikKuDesktopApp() {
                 }
             }
 
-            if (!audioEngine.standbyReady || queueController.snapshot().currentId != originalCurrentId) {
+            if (audioEngine.standbyFailed || !audioEngine.standbyReady || queueController.snapshot().currentId != originalCurrentId) {
                 return@LaunchedEffect
             }
 
             // Wait for the exact crossfade window. If the current track ends first,
             // the ordinary auto-next handler remains responsible for the transition.
             while (true) {
-                if (queueController.snapshot().currentId != originalCurrentId) {
+                if (queueController.snapshot().currentId != originalCurrentId || audioEngine.standbyFailed) {
                     return@LaunchedEffect
                 }
                 val activeState = audioEngine.player.state.value
@@ -749,7 +757,7 @@ fun MusikKuDesktopApp() {
             if (!audioEngine.beginCrossfade()) return@LaunchedEffect
 
             while (true) {
-                if (queueController.snapshot().currentId != originalCurrentId) {
+                if (queueController.snapshot().currentId != originalCurrentId || audioEngine.standbyFailed) {
                     return@LaunchedEffect
                 }
                 val activeState = audioEngine.player.state.value
@@ -782,6 +790,7 @@ fun MusikKuDesktopApp() {
                 ?: return@LaunchedEffect
             if (audioEngine.completeCrossfade()) {
                 promoted = true
+                loadedQueueItemId = advancedTrack.id
                 currentFileName = advancedTrack.title
                 playbackNotice = null
                 refreshQueue()
@@ -798,28 +807,24 @@ fun MusikKuDesktopApp() {
             // to the existing end-of-track auto-next path without interrupting current audio.
         } finally {
             if (!promoted) {
+                // Reset the prepared player only. The single end-state effect below
+                // owns fallback advancement after an aborted/failed crossfade.
                 audioEngine.abortCrossfade()
-                if (queueController.snapshot().currentId == originalCurrentId &&
-                    audioEngine.player.state.value.mediaStatus == MediaStatus.Ended
-                ) {
-                    if (appSettings.autoPlayNext) {
-                        val fallbackTrack = queueController.next(autoAdvance = true)
-                        refreshQueue()
-                        if (fallbackTrack != null) {
-                            playQueueItem(fallbackTrack)
-                        } else {
-                            playbackNotice = "Antrian selesai."
-                        }
-                    } else {
-                        playbackNotice = "Lagu selesai. Auto-next sedang dimatikan."
-                    }
-                }
             }
         }
     }
 
-    LaunchedEffect(rootPlayerState.mediaStatus) {
-        if (rootPlayerState.mediaStatus == MediaStatus.Ended) {
+    LaunchedEffect(
+        rootPlayerState.mediaStatus,
+        audioEngine.isCrossfading,
+        sleepTimerRevision,
+        appSettings.autoPlayNext,
+        loadedQueueItemId,
+    ) {
+        if (
+            rootPlayerState.mediaStatus == MediaStatus.Ended &&
+            loadedQueueItemId == queueController.snapshot().currentId
+        ) {
             if (audioEngine.isCrossfading) {
                 // The prepared player is finishing the equal-power transition.
             } else if (sleepTimer.snapshot().afterTrack) {
