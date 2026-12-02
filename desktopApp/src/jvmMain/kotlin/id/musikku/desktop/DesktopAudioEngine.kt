@@ -63,6 +63,9 @@ internal class DesktopAudioEngine(
     val standbyFailed: Boolean
         get() = standbyPlayer.state.value.mediaStatus == MediaStatus.Error
 
+    val standbyDurationMillis: Long?
+        get() = standbyPlayer.mediaProperties.value?.durationMillis
+
     suspend fun openLocalFile(file: File) {
         abortCrossfade()
         require(file.isFile) { "File audio tidak ditemukan." }
