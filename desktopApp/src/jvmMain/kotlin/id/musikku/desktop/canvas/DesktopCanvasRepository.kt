@@ -10,7 +10,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Channel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
@@ -169,7 +169,7 @@ internal object DesktopCanvasRepository {
                 return@supervisorScope candidate
             }
         }
-        jobs.forEach(Job::cancel)
+        jobs.forEach { it.cancel() }
         channel.close()
         null
     }
