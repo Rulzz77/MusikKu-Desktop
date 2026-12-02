@@ -3,6 +3,8 @@ package id.musikku.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import org.openani.mediamp.MediampPlayer
 import org.openani.mediamp.MediaStatus
@@ -43,7 +45,7 @@ internal class DesktopAudioEngine(
 
     private var preferredVolume = 1f
     private var crossfadeProgress = 0f
-    private var crossfadeActive = false
+    private var crossfadeActive by mutableStateOf(false)
 
     val audioLevel: AudioLevelController?
         get() = player.features[AudioLevelController]
@@ -57,6 +59,9 @@ internal class DesktopAudioEngine(
 
     val standbyReady: Boolean
         get() = standbyPlayer.state.value.mediaStatus == MediaStatus.Ready
+
+    val standbyFailed: Boolean
+        get() = standbyPlayer.state.value.mediaStatus == MediaStatus.Error
 
     suspend fun openLocalFile(file: File) {
         abortCrossfade()
@@ -98,7 +103,7 @@ internal class DesktopAudioEngine(
     }
 
     fun beginCrossfade(): Boolean {
-        if (!canCrossfade || !standbyReady || crossfadeActive) return false
+        if (!canCrossfade || !standbyReady || standbyFailed || crossfadeActive) return false
         crossfadeActive = true
         crossfadeProgress = 0f
         applyVolumes()
@@ -122,7 +127,7 @@ internal class DesktopAudioEngine(
     }
 
     fun completeCrossfade(): Boolean {
-        if (!crossfadeActive) return false
+        if (!crossfadeActive || standbyFailed || !standbyReady) return false
         val outgoingPlayer = player
         player = standbyPlayer
         standbyPlayer = outgoingPlayer
