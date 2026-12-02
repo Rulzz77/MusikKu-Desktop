@@ -704,7 +704,7 @@ internal object PartyServerUrl {
         return "$scheme://$host${if (uri.port == -1) "" else ":${uri.port}"}"
     }
 
-    private val NUMERIC_HOST = Regex("""(?i)^(?:0x[0-9a-f]+|[0-9]+)(?:\\.(?:0x[0-9a-f]+|[0-9]+))*$""")
+    private val NUMERIC_HOST = Regex("""(?i)^(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+))*$""")
     private val LOCAL_HTTP_HOSTS = setOf("localhost", "127.0.0.1", "::1")
 
     fun isLocalDevelopmentHost(rawHost: String): Boolean {
