@@ -115,6 +115,7 @@ import id.musikku.desktop.settings.DesktopSettingsRepository
 import id.musikku.desktop.canvas.DesktopCanvasArtworkPlayer
 import id.musikku.desktop.canvas.DesktopCanvasRepository
 import java.util.UUID
+import kotlin.math.roundToInt
 import java.awt.Desktop
 import java.net.URI
 import java.io.File
@@ -2278,6 +2279,55 @@ private fun SettingsPage(
                         onCheckedChange = { enabled ->
                             onPreferencesChanged(preferences.copy(autoPlayNext = enabled))
                         },
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("AutoMix (crossfade)", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                        Text(
+                            "Campur lagu berikutnya secara halus sebelum lagu saat ini selesai.",
+                            color = MutedText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = preferences.autoMixEnabled,
+                        enabled = preferences.autoPlayNext,
+                        onCheckedChange = { enabled ->
+                            onPreferencesChanged(preferences.copy(autoMixEnabled = enabled))
+                        },
+                    )
+                }
+                if (preferences.autoMixEnabled) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Durasi crossfade",
+                            color = PrimaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            preferences.crossfadeSeconds.toString() + "s",
+                            color = MutedText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Slider(
+                        value = preferences.crossfadeSeconds.toFloat(),
+                        onValueChange = { seconds ->
+                            onPreferencesChanged(
+                                preferences.copy(crossfadeSeconds = seconds.roundToInt().coerceIn(3, 12)),
+                            )
+                        },
+                        valueRange = 3f..12f,
+                        steps = 8,
+                    )
+                    Text(
+                        "Crossfade hanya digunakan untuk lagu dengan durasi yang diketahui dan antrean berikutnya yang siap.",
+                        color = MutedText,
+                        fontSize = 9.sp,
+                        lineHeight = 14.sp,
                     )
                 }
                 preferencesNotice?.let { notice ->
