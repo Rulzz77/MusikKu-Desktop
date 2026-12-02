@@ -69,9 +69,9 @@ internal fun DesktopCanvasArtworkPlayer(
             tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.fillMaxSize(0.42f),
         )
-        if (validTrack) {
+        artwork?.let { resolved ->
             SilentCanvasVideoSurface(
-                artwork = artwork,
+                artwork = resolved,
                 isPlaying = isPlaying,
                 onFailed = { artwork = null },
                 modifier = Modifier.fillMaxSize(),
@@ -82,7 +82,7 @@ internal fun DesktopCanvasArtworkPlayer(
 
 @Composable
 private fun SilentCanvasVideoSurface(
-    artwork: DesktopCanvasArtwork?,
+    artwork: DesktopCanvasArtwork,
     isPlaying: Boolean,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
@@ -106,16 +106,12 @@ private fun SilentCanvasVideoSurface(
         onDispose { player.close() }
     }
 
-    LaunchedEffect(artwork?.url, artwork?.fallbackUrl) {
-        val selected = artwork ?: run {
-            player.stopPlayback()
-            return@LaunchedEffect
-        }
+    LaunchedEffect(artwork.url, artwork.fallbackUrl) {
         var opened = false
-        for (url in listOfNotNull(selected.url, selected.fallbackUrl).distinct()) {
+        for (url in listOfNotNull(artwork.url, artwork.fallbackUrl).distinct()) {
             try {
                 player.setMediaData(
-                    UriMediaData(url, selected.requestHeaders),
+                    UriMediaData(url, artwork.requestHeaders),
                     playWhenReady = isPlaying,
                 )
                 opened = true
@@ -139,7 +135,7 @@ private fun SilentCanvasVideoSurface(
         (properties?.videoWidth ?: 0) > 0 &&
         (properties?.videoHeight ?: 0) > 0
     val surfaceAlpha by animateFloatAsState(
-        targetValue = if (artwork != null && hasVideoFrameSize) 1f else 0f,
+        targetValue = if (hasVideoFrameSize) 1f else 0f,
         animationSpec = tween(durationMillis = 320),
         label = "canvas-surface-alpha",
     )
