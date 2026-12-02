@@ -73,6 +73,17 @@ class DesktopTextTest {
     }
 
     @Test
+    fun translatesEnglishNavigationAndControlsToIndonesian() {
+        assertEquals("Beranda", translateDesktopText("Home", DesktopLanguage.INDONESIAN))
+        assertEquals("Jelajahi", translateDesktopText("Explore", DesktopLanguage.INDONESIAN))
+        assertEquals("Impor Spotify", translateDesktopText("Spotify Import", DesktopLanguage.INDONESIAN))
+        assertEquals("Lagu", translateDesktopText("Songs", DesktopLanguage.INDONESIAN))
+        assertEquals("Gelap", translateDesktopText("Dark", DesktopLanguage.INDONESIAN))
+        assertEquals("Putar", translateDesktopText("Play", DesktopLanguage.INDONESIAN))
+        assertEquals("Jeda", translateDesktopText("Pause", DesktopLanguage.INDONESIAN))
+    }
+
+    @Test
     fun unknownStoredLanguageFallsBackToIndonesian() {
         assertEquals(DesktopLanguage.INDONESIAN, DesktopLanguage.fromStoredValue("fr"))
     }
