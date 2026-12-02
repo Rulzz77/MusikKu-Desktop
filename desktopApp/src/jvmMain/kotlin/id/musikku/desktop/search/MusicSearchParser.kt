@@ -132,7 +132,7 @@ internal object MusicSearchParser {
         val width = thumbnail?.int("width")
         val height = thumbnail?.int("height")
 
-        if (browseId != null) {
+        if (browseEndpoint != null && browseId != null) {
             return browseFromEndpoint(
                 endpoint = browseEndpoint,
                 title = title,
@@ -154,7 +154,7 @@ internal object MusicSearchParser {
         )
     }
 
-    private fun parseCard(card: JsonObject): MusicSearchEntry? {    private fun parseCard(card: JsonObject): MusicSearchEntry? {
+    private fun parseCard(card: JsonObject): MusicSearchEntry? {
         val tap = card.obj("onTap")
         val endpoint = tap.obj("browseEndpoint")
         if (endpoint != null) {
