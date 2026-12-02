@@ -304,13 +304,13 @@ internal fun translateDesktopText(value: String, language: DesktopLanguage): Str
     Regex("""^(.+) sudah ada di antrian\.$""").matchEntire(value)?.let {
         return "${it.groupValues[1]} is already in the queue."
     }
-    Regex("""^Buka antrian, (\\d+) lagu$""").matchEntire(value)?.let {
+    Regex("""^Buka antrian, (\d+) lagu$""").matchEntire(value)?.let {
         return "Open queue, ${it.groupValues[1]} tracks"
     }
-    Regex("""^Simpan (\\d+) lagu ke Library$""").matchEntire(value)?.let {
+    Regex("""^Simpan (\d+) lagu ke Library$""").matchEntire(value)?.let {
         return "Save ${it.groupValues[1]} tracks to Library"
     }
-    Regex("""^Library dan koreksi manual Spotify saat ini akan diganti dengan data dari (.+)\\. File musik asli tidak disalin; file lokal tetap memakai lokasi lamanya\\.$""").matchEntire(value)?.let {
+    Regex("""^Library dan koreksi manual Spotify saat ini akan diganti dengan data dari (.+)\. File musik asli tidak disalin; file lokal tetap memakai lokasi lamanya\.$""").matchEntire(value)?.let {
         return "The current library and Spotify manual matches will be replaced with data from ${it.groupValues[1]}. Original music files are not copied; local files keep their existing locations."
     }
     if (value.startsWith("Hasil untuk “") && value.endsWith("”")) {
