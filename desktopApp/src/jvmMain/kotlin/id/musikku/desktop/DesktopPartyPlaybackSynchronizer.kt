@@ -140,6 +140,12 @@ internal class DesktopPartyPlaybackSynchronizer(
         requestedTrackKey = key
         activeTrackKey = null
         awaitingScheduledStart = true
+        // Stop any previous local/crossfade audio immediately. Otherwise a slow
+        // stream lookup could leave the old song audible after the room advanced.
+        audioEngine.abortCrossfade()
+        if (audioEngine.player.state.value.playWhenReady) {
+            audioEngine.player.pause()
+        }
         loadJob = scope.launch {
             try {
                 val matchingLocalItem = currentLocalTrack()
