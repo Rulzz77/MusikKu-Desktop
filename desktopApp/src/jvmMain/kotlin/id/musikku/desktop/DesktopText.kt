@@ -271,8 +271,28 @@ private val prefixTranslations = listOf(
     "Buka antrian, " to "Open queue, ",
 );
 
+private val indonesianText = mapOf(
+    "Home" to "Beranda",
+    "Explore" to "Jelajahi",
+    "Search" to "Cari",
+    "Lyrics" to "Lirik",
+    "Spotify Import" to "Impor Spotify",
+    "Library" to "Koleksi",
+    "Offline" to "Offline",
+    "Settings" to "Pengaturan",
+    "All" to "Semua",
+    "Songs" to "Lagu",
+    "Albums" to "Album",
+    "Artists" to "Artis",
+    "Playlists" to "Playlist",
+    "Dark" to "Gelap",
+    "Light" to "Terang",
+    "Play" to "Putar",
+    "Pause" to "Jeda",
+)
+
 internal fun translateDesktopText(value: String, language: DesktopLanguage): String {
-    if (language == DesktopLanguage.INDONESIAN) return value
+    if (language == DesktopLanguage.INDONESIAN) return indonesianText[value] ?: value
     englishText[value]?.let { return it }
 
     for ((source, target) in prefixTranslations) {
