@@ -30,8 +30,13 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -72,6 +77,10 @@ import id.musikku.desktop.search.MusicSearchEntry
 import id.musikku.desktop.search.MusicSearchFilter
 import id.musikku.desktop.search.YouTubeMusicSearchRepository
 import id.musikku.desktop.playback.YouTubeMusicStreamResolver
+import id.musikku.desktop.library.DesktopLibraryRepository
+import id.musikku.desktop.library.DesktopPlaylist
+import id.musikku.desktop.library.DesktopSavedTrack
+import java.util.UUID
 import java.awt.Desktop
 import java.net.URI
 import java.io.File
@@ -123,6 +132,108 @@ fun MusikKuDesktopApp() {
     var playbackNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val audioEngine = rememberDesktopAudioEngine()
     val scope = rememberCoroutineScope()
+
+    val libraryRepository = remember { DesktopLibraryRepository() }
+    val initialLibrary = remember { runCatching { libraryRepository.load() } }
+    var playlists by remember { mutableStateOf(initialLibrary.getOrDefault(emptyList())) }
+    var libraryError by remember {
+        mutableStateOf(initialLibrary.exceptionOrNull()?.let { "Library lokal tidak dapat dibaca: ${it.message ?: "file tidak valid"}" })
+    }
+    var trackToAddToPlaylist by remember { mutableStateOf<MusicSearchEntry.Track?>(null) }
+    var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
+
+    fun persistLibrary(updated: List<DesktopPlaylist>): String? {
+        return runCatching {
+            libraryRepository.save(updated)
+            playlists = updated
+            libraryError = null
+            null
+        }.getOrElse { error ->
+            val message = "Library tidak bisa disimpan: ${error.message ?: "kesalahan penyimpanan"}"
+            libraryError = message
+            message
+        }
+    }
+
+    fun addTrackToPlaylist(playlistId: String, track: MusicSearchEntry.Track): String? {
+        val playlist = playlists.firstOrNull { it.id == playlistId }
+            ?: return "Playlist sudah tidak tersedia."
+        if (playlist.tracks.any { it.videoId == track.videoId }) {
+            return "${track.title} sudah ada di playlist \"${playlist.name}\"."
+        }
+        val savedTrack = DesktopSavedTrack(
+            videoId = track.videoId,
+            title = track.title,
+            artist = track.artist,
+            durationText = track.durationText,
+            addedAtEpochMillis = System.currentTimeMillis(),
+        )
+        val updated = playlists.map { current ->
+            if (current.id == playlistId) current.copy(tracks = current.tracks + savedTrack) else current
+        }
+        return persistLibrary(updated)
+    }
+
+    fun createPlaylist(name: String, firstTrack: MusicSearchEntry.Track?): String? {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return "Masukkan nama playlist."
+        if (playlists.any { it.name.equals(cleanName, ignoreCase = true) }) {
+            return "Nama playlist tersebut sudah digunakan."
+        }
+        val newPlaylist = DesktopPlaylist(
+            id = UUID.randomUUID().toString(),
+            name = cleanName,
+            createdAtEpochMillis = System.currentTimeMillis(),
+            tracks = firstTrack?.let { track ->
+                listOf(
+                    DesktopSavedTrack(
+                        videoId = track.videoId,
+                        title = track.title,
+                        artist = track.artist,
+                        durationText = track.durationText,
+                        addedAtEpochMillis = System.currentTimeMillis(),
+                    ),
+                )
+            } ?: emptyList(),
+        )
+        return persistLibrary(playlists + newPlaylist)
+    }
+
+    val playTrack: (MusicSearchEntry.Track) -> Unit = { track ->
+        currentFileName = track.title
+        playbackNotice = "Mengambil stream YouTube..."
+        scope.launch {
+            try {
+                var lastError: Exception? = null
+                for (attempt in 0..1) {
+                    try {
+                        val stream = YouTubeMusicStreamResolver.resolve(track.videoId)
+                        audioEngine.openRemoteStream(stream.url, stream.headers)
+                        currentFileName = track.title
+                        playbackNotice = stream.bitrate
+                            ?.takeIf { it > 0 }
+                            ?.let { "YouTube Music · ${it / 1000} kbps" }
+                            ?: "YouTube Music"
+                        lastError = null
+                        break
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        lastError = error
+                        YouTubeMusicStreamResolver.invalidate(track.videoId)
+                        if (attempt == 0) {
+                            playbackNotice = "Link stream ditolak. Mencoba link baru..."
+                        }
+                    }
+                }
+                lastError?.let { throw it }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                playbackNotice = error.message ?: "Lagu tidak dapat diputar dari YouTube Music."
+            }
+        }
+    }
 
     val openLocalFile: () -> Unit = {
         val file = chooseAudioFile()
@@ -192,44 +303,29 @@ fun MusikKuDesktopApp() {
                             Destination.Search -> SearchPage(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
-                                onPlayTrack = { track ->
-                                    currentFileName = track.title
-                                    playbackNotice = "Mengambil stream YouTube..."
-                                    scope.launch {
-                                        try {
-                                            var lastError: Exception? = null
-                                            for (attempt in 0..1) {
-                                                try {
-                                                    val stream = YouTubeMusicStreamResolver.resolve(track.videoId)
-                                                    audioEngine.openRemoteStream(stream.url, stream.headers)
-                                                    currentFileName = track.title
-                                                    playbackNotice = stream.bitrate
-                                                        ?.takeIf { it > 0 }
-                                                        ?.let { "YouTube Music · ${it / 1000} kbps" }
-                                                        ?: "YouTube Music"
-                                                    lastError = null
-                                                    break
-                                                } catch (cancelled: CancellationException) {
-                                                    throw cancelled
-                                                } catch (error: Exception) {
-                                                    lastError = error
-                                                    YouTubeMusicStreamResolver.invalidate(track.videoId)
-                                                    if (attempt == 0) {
-                                                        playbackNotice = "Link stream ditolak. Mencoba link baru..."
-                                                    }
-                                                }
-                                            }
-                                            lastError?.let { throw it }
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (error: Exception) {
-                                            playbackNotice = error.message
-                                                ?: "Lagu tidak dapat diputar dari YouTube Music."
+                                onPlayTrack = playTrack,
+                                onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
+                            )
+                            Destination.Library -> LibraryPage(
+                                playlists = playlists,
+                                libraryError = libraryError,
+                                onSearch = { selected = Destination.Search.name },
+                                onCreatePlaylist = { showCreatePlaylist = true },
+                                onDeletePlaylist = { playlistId ->
+                                    persistLibrary(playlists.filterNot { it.id == playlistId })
+                                },
+                                onRemoveTrack = { playlistId, videoId ->
+                                    val updated = playlists.map { playlist ->
+                                        if (playlist.id == playlistId) {
+                                            playlist.copy(tracks = playlist.tracks.filterNot { it.videoId == videoId })
+                                        } else {
+                                            playlist
                                         }
                                     }
+                                    persistLibrary(updated)
                                 },
+                                onPlayTrack = playTrack,
                             )
-                            Destination.Library -> LibraryPage(onSearch = { selected = Destination.Search.name })
                             Destination.Settings -> SettingsPage()
                         }
                     }
@@ -242,6 +338,33 @@ fun MusikKuDesktopApp() {
                     )
                 }
             }
+        }
+
+        trackToAddToPlaylist?.let { track ->
+            PlaylistPickerDialog(
+                track = track,
+                playlists = playlists,
+                onDismiss = { if (!showCreatePlaylist) trackToAddToPlaylist = null },
+                onCreatePlaylist = { showCreatePlaylist = true },
+                onAddToPlaylist = { playlistId -> addTrackToPlaylist(playlistId, track) },
+            )
+        }
+
+        if (showCreatePlaylist) {
+            CreatePlaylistDialog(
+                onDismiss = {
+                    showCreatePlaylist = false
+                    trackToAddToPlaylist = null
+                },
+                onCreate = { name ->
+                    val error = createPlaylist(name, trackToAddToPlaylist)
+                    if (error == null) {
+                        showCreatePlaylist = false
+                        trackToAddToPlaylist = null
+                    }
+                    error
+                },
+            )
         }
     }
 }
@@ -614,6 +737,7 @@ private fun SearchPage(
     query: String,
     onQueryChange: (String) -> Unit,
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
+    onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
 ) {
     var selectedFilterName by rememberSaveable { mutableStateOf(MusicSearchFilter.SONGS.name) }
     val selectedFilter = MusicSearchFilter.valueOf(selectedFilterName)
@@ -796,6 +920,7 @@ private fun SearchPage(
                         type = "SONG",
                         icon = Icons.Default.MusicNote,
                         onPlay = { onPlayTrack(entry) },
+                        onAddToPlaylist = { onAddTrackToPlaylist(entry) },
                         onOpen = { openResult("https://music.youtube.com/watch?v=${entry.videoId}") },
                     )
                     is MusicSearchEntry.Browse -> SearchResultRow(
@@ -861,6 +986,7 @@ private fun SearchResultRow(
     type: String,
     icon: ImageVector,
     onPlay: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
     Surface(color = RaisedSurface, shape = RoundedCornerShape(16.dp)) {
@@ -898,6 +1024,11 @@ private fun SearchResultRow(
                     Icon(Icons.Default.PlayArrow, contentDescription = "Putar di MusikKu", tint = AccentPink)
                 }
             }
+            if (onAddToPlaylist != null) {
+                IconButton(onClick = onAddToPlaylist) {
+                    Icon(Icons.Default.PlaylistAdd, contentDescription = "Tambahkan ke playlist", tint = AccentLilac)
+                }
+            }
             IconButton(onClick = onOpen) {
                 Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
             }
@@ -911,37 +1042,273 @@ private fun openExternalUrl(url: String): String? = runCatching {
 }.exceptionOrNull()?.message
 
 @Composable
-private fun LibraryPage(onSearch: () -> Unit) {
+private fun LibraryPage(
+    playlists: List<DesktopPlaylist>,
+    libraryError: String?,
+    onSearch: () -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onDeletePlaylist: (String) -> Unit,
+    onRemoveTrack: (String, String) -> Unit,
+    onPlayTrack: (MusicSearchEntry.Track) -> Unit,
+) {
+    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(17.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Perpustakaan musikmu", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 25.sp)
-                Text("Koleksi Desktop akan disimpan secara lokal di komputer ini.", color = MutedText, fontSize = 11.sp)
+                Text(
+                    "${playlists.size} playlist · ${playlists.sumOf { it.tracks.size }} lagu tersimpan di komputer ini",
+                    color = MutedText,
+                    fontSize = 11.sp,
+                )
             }
-            Surface(color = RaisedSurface, shape = CircleShape) {
-                Text("LOCAL LIBRARY", color = AccentPink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            TextButton(onClick = onCreatePlaylist) {
+                Icon(Icons.Default.PlaylistAdd, contentDescription = null, tint = AccentPink)
+                Spacer(Modifier.width(5.dp))
+                Text("Playlist baru", color = AccentPink, fontSize = 11.sp)
             }
         }
-        Surface(color = RaisedSurface, shape = RoundedCornerShape(22.dp)) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 42.dp, horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF342B3B)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Album, contentDescription = null, tint = AccentPink, modifier = Modifier.size(28.dp))
+
+        if (libraryError != null) {
+            Surface(color = Color(0xFF3A252D), shape = RoundedCornerShape(13.dp)) {
+                Text(
+                    libraryError,
+                    color = Color(0xFFFFC5D0),
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.fillMaxWidth().padding(13.dp),
+                )
+            }
+        }
+
+        if (selectedPlaylist != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                IconButton(onClick = { selectedPlaylistId = null }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke playlist", tint = AccentLilac)
                 }
-                Text("Koleksimu masih kosong", color = PrimaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text("Playlist dan lagu yang kamu simpan akan muncul di sini setelah penyimpanan lokal diaktifkan.", color = MutedText, fontSize = 11.sp, lineHeight = 18.sp)
-                Button(onClick = onSearch, colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk)) {
-                    Text("Temukan musik", fontSize = 11.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(selectedPlaylist.name, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    Text("${selectedPlaylist.tracks.size} lagu", color = MutedText, fontSize = 10.sp)
+                }
+                IconButton(onClick = {
+                    onDeletePlaylist(selectedPlaylist.id)
+                    selectedPlaylistId = null
+                }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Hapus playlist", tint = MutedText)
+                }
+            }
+
+            if (selectedPlaylist.tracks.isEmpty()) {
+                Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(25.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentLilac, modifier = Modifier.size(26.dp))
+                        Text("Playlist ini masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Tambahkan lagu dari Search menggunakan tombol playlist.", color = MutedText, fontSize = 10.sp)
+                        TextButton(onClick = onSearch) { Text("Cari lagu", color = AccentPink) }
+                    }
+                }
+            } else {
+                selectedPlaylist.tracks.forEach { track ->
+                    Surface(color = RaisedSurface, shape = RoundedCornerShape(14.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF342B3B)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.MusicNote, contentDescription = null, tint = AccentPink, modifier = Modifier.size(18.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(track.title, color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOf(track.artist, track.durationText).filterNotNull().filter(String::isNotBlank).joinToString(" · "),
+                                    color = MutedText,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(onClick = {
+                                onPlayTrack(
+                                    MusicSearchEntry.Track(
+                                        videoId = track.videoId,
+                                        title = track.title,
+                                        artist = track.artist,
+                                        thumbnailUrl = null,
+                                        durationText = track.durationText,
+                                    ),
+                                )
+                            }) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Putar lagu", tint = AccentPink)
+                            }
+                            IconButton(onClick = onOpenTrackInBrowser(track.videoId)) {
+                                Icon(Icons.Default.OpenInNew, contentDescription = "Buka di YouTube Music", tint = MutedText)
+                            }
+                            IconButton(onClick = { onRemoveTrack(selectedPlaylist.id, track.videoId) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Hapus lagu dari playlist", tint = MutedText)
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (playlists.isEmpty()) {
+            Surface(color = RaisedSurface, shape = RoundedCornerShape(22.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 38.dp, horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF342B3B)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Album, contentDescription = null, tint = AccentPink, modifier = Modifier.size(28.dp))
+                    }
+                    Text("Belum ada playlist", color = PrimaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Buat playlist lokal, lalu simpan lagu dari hasil pencarian YouTube Music. Koleksi ini tetap tersimpan tanpa login.", color = MutedText, fontSize = 11.sp, lineHeight = 18.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onCreatePlaylist, colors = ButtonDefaults.buttonColors(containerColor = AccentPink, contentColor = WindowInk)) {
+                            Text("Buat playlist", fontSize = 11.sp)
+                        }
+                        TextButton(onClick = onSearch) { Text("Cari musik", color = AccentLilac, fontSize = 11.sp) }
+                    }
+                }
+            }
+        } else {
+            playlists.forEach { playlist ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { selectedPlaylistId = playlist.id },
+                    color = RaisedSurface,
+                    shape = RoundedCornerShape(17.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF342B3B)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.Album, contentDescription = null, tint = AccentPink, modifier = Modifier.size(23.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(playlist.name, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${playlist.tracks.size} lagu · playlist lokal", color = MutedText, fontSize = 10.sp)
+                        }
+                        Icon(Icons.Default.OpenInNew, contentDescription = "Buka playlist", tint = MutedText, modifier = Modifier.size(17.dp))
+                    }
                 }
             }
         }
     }
+}
+
+private fun onOpenTrackInBrowser(videoId: String): () -> Unit = {
+    openExternalUrl("https://music.youtube.com/watch?v=$videoId")
+}
+
+@Composable
+private fun PlaylistPickerDialog(
+    track: MusicSearchEntry.Track,
+    playlists: List<DesktopPlaylist>,
+    onDismiss: () -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onAddToPlaylist: (String) -> String?,
+) {
+    var notice by remember(track.videoId) { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Simpan ke playlist", color = PrimaryText) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("${track.title} · ${track.artist}", color = MutedText, fontSize = 11.sp)
+                if (playlists.isEmpty()) {
+                    Text("Belum ada playlist. Buat playlist baru untuk menyimpan lagu ini.", color = MutedText, fontSize = 11.sp)
+                } else {
+                    playlists.forEach { playlist ->
+                        TextButton(
+                            onClick = {
+                                val error = onAddToPlaylist(playlist.id)
+                                if (error == null) onDismiss() else notice = error
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Album, contentDescription = null, tint = AccentLilac)
+                                Spacer(Modifier.width(9.dp))
+                                Text(playlist.name, color = PrimaryText, modifier = Modifier.weight(1f))
+                                Text("${playlist.tracks.size}", color = MutedText, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                if (notice != null) {
+                    Text(notice.orEmpty(), color = Color(0xFFFFC5D0), fontSize = 10.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onCreatePlaylist()
+                onDismiss()
+            }) {
+                Text("Buat playlist baru", color = AccentPink)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = MutedText) } },
+    )
+}
+
+@Composable
+private fun CreatePlaylistDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String) -> String?,
+) {
+    var name by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Playlist baru", color = PrimaryText) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Playlist disimpan di komputer ini dan tidak memerlukan login.", color = MutedText, fontSize = 11.sp)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        notice = null
+                    },
+                    singleLine = true,
+                    label = { Text("Nama playlist") },
+                    placeholder = { Text("Contoh: Favorit") },
+                )
+                if (notice != null) Text(notice.orEmpty(), color = Color(0xFFFFC5D0), fontSize = 10.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { notice = onCreate(name) },
+                enabled = name.trim().isNotEmpty(),
+            ) {
+                Text("Simpan", color = AccentPink)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = MutedText) } },
+    )
 }
 
 @Composable
