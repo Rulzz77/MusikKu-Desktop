@@ -731,7 +731,14 @@ fun MusikKuDesktopApp() {
                 }
             }
 
-            if (audioEngine.standbyFailed || !audioEngine.standbyReady || queueController.snapshot().currentId != originalCurrentId) {
+            val preparedDuration = audioEngine.standbyDurationMillis
+            if (
+                audioEngine.standbyFailed ||
+                !audioEngine.standbyReady ||
+                preparedDuration == null ||
+                preparedDuration <= fadeDuration ||
+                queueController.snapshot().currentId != originalCurrentId
+            ) {
                 return@LaunchedEffect
             }
 
@@ -757,7 +764,11 @@ fun MusikKuDesktopApp() {
             if (!audioEngine.beginCrossfade()) return@LaunchedEffect
 
             while (true) {
-                if (queueController.snapshot().currentId != originalCurrentId || audioEngine.standbyFailed) {
+                if (
+                    queueController.snapshot().currentId != originalCurrentId ||
+                    audioEngine.standbyFailed ||
+                    !audioEngine.standbyReady
+                ) {
                     return@LaunchedEffect
                 }
                 val activeState = audioEngine.player.state.value
