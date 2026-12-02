@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2541,16 +2542,27 @@ private fun MusicBrowseDetailPage(
 ) {
     var reloadRevision by remember { mutableStateOf(0) }
     var entries by remember { mutableStateOf<List<MusicSearchEntry>>(emptyList()) }
+    var continuation by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var isLoadingMore by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var loadMoreError by remember { mutableStateOf<String?>(null) }
+    var loadMoreJob by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(browse.browseId, reloadRevision) {
+        loadMoreJob?.cancel()
+        loadMoreJob = null
+        continuation = null
+        loadMoreError = null
+        isLoadingMore = false
         isLoading = true
         errorMessage = null
         entries = emptyList()
         try {
             val page = YouTubeMusicSearchRepository.browseCategory(browse.browseId, null)
             entries = page.entries
+            continuation = page.continuation
             if (page.entries.isEmpty()) {
                 errorMessage = "Halaman ini belum mengirim daftar lagu musik."
             }
@@ -2560,6 +2572,44 @@ private fun MusicBrowseDetailPage(
             errorMessage = "Gagal memuat halaman musik. Periksa koneksi lalu coba lagi."
         } finally {
             isLoading = false
+        }
+    }
+
+    fun loadMore() {
+        val token = continuation ?: return
+        if (isLoadingMore) return
+        loadMoreJob?.cancel()
+        loadMoreJob = scope.launch {
+            isLoadingMore = true
+            loadMoreError = null
+            try {
+                val page = YouTubeMusicSearchRepository.nextBrowsePage(token)
+                val seen = entries.map { entry ->
+                    when (entry) {
+                        is MusicSearchEntry.Track -> "track:${entry.videoId}"
+                        is MusicSearchEntry.Browse -> "browse:${entry.browseId}"
+                    }
+                }.toMutableSet()
+                val newEntries = page.entries.filter { entry ->
+                    val id = when (entry) {
+                        is MusicSearchEntry.Track -> "track:${entry.videoId}"
+                        is MusicSearchEntry.Browse -> "browse:${entry.browseId}"
+                    }
+                    seen.add(id)
+                }
+                entries = entries + newEntries
+                continuation = page.continuation
+                if (newEntries.isEmpty() && page.continuation == token) {
+                    continuation = null
+                    loadMoreError = "Tidak ada hasil baru dari katalog."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                loadMoreError = "Gagal memuat lanjutan katalog. Coba lagi."
+            } finally {
+                isLoadingMore = false
+            }
         }
     }
 
@@ -2690,6 +2740,33 @@ private fun MusicBrowseDetailPage(
                     },
                     onOpen = { onOpenBrowse(entry) },
                 )
+            }
+        }
+        loadMoreError?.let { message ->
+            Surface(color = RaisedSurface, shape = RoundedCornerShape(14.dp)) {
+                Text(
+                    message,
+                    color = MutedText,
+                    fontSize = 10.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                )
+            }
+        }
+
+        if (continuation != null) {
+            Button(
+                onClick = ::loadMore,
+                enabled = !isLoadingMore,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = RaisedSurface, contentColor = PrimaryText),
+                shape = RoundedCornerShape(13.dp),
+            ) {
+                if (isLoadingMore) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), color = AccentPink, strokeWidth = 2.dp)
+                } else {
+                    Text("Muat lagi isi katalog", fontSize = 11.sp)
+                }
             }
         }
     }
