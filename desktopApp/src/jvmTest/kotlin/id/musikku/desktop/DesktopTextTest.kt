@@ -59,6 +59,25 @@ class DesktopTextTest {
     }
 
     @Test
+    fun translatesPlaybackStatusAndSleepTimerLabels() {
+        assertEquals("Paused", translateDesktopText("Dijeda", DesktopLanguage.ENGLISH))
+        assertEquals(
+            "Getting the YouTube stream...",
+            translateDesktopText("Mengambil stream YouTube...", DesktopLanguage.ENGLISH),
+        )
+        assertEquals(
+            "After the current track",
+            translateDesktopText("Setelah lagu", DesktopLanguage.ENGLISH),
+        )
+        assertEquals("Set sleep timer", translateDesktopText("Atur sleep timer", DesktopLanguage.ENGLISH))
+    }
+
+    @Test
+    fun unknownStoredLanguageFallsBackToIndonesian() {
+        assertEquals(DesktopLanguage.INDONESIAN, DesktopLanguage.fromStoredValue("fr"))
+    }
+
+    @Test
     fun translatesUnknownTextSafelyWithoutDroppingIt() {
         val unknown = "Pesan baru yang belum memiliki terjemahan."
         assertEquals(unknown, translateDesktopText(unknown, DesktopLanguage.ENGLISH))
