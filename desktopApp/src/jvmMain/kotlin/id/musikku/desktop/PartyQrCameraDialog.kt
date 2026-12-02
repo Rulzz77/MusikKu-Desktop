@@ -227,7 +227,9 @@ internal fun PartyQrCameraDialog(
                             scanJob = scope.launch {
                                 try {
                                     val invite = DesktopPartyCameraScanner.scan(camera) { frame ->
-                                        preview = frame
+                                        withContext(Dispatchers.Main) {
+                                            preview = frame
+                                        }
                                     }
                                     onInvite(invite)
                                 } catch (cancelled: CancellationException) {
