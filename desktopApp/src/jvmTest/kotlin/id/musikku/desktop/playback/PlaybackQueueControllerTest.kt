@@ -115,6 +115,53 @@ class PlaybackQueueControllerTest {
     }
 
     @Test
+    fun crossfadePreviewDoesNotMutateQueueAndReturnsDeterministicNextTrack() {
+        val controller = PlaybackQueueController()
+        val first = track("first")
+        val second = track("second")
+        val third = track("third")
+        controller.play(first)
+        controller.enqueue(second)
+        controller.enqueue(third)
+
+        assertEquals(second, controller.nextForCrossfadePreview())
+        assertEquals(first, controller.snapshot().current)
+        assertEquals(listOf(second, third), controller.snapshot().upcoming)
+        assertEquals(second, controller.advanceToCrossfadeItem(second.id))
+        assertEquals(second, controller.snapshot().current)
+    }
+
+    @Test
+    fun crossfadePreviewHonorsRepeatAllHistoryWithoutRepeatingCurrent() {
+        val controller = PlaybackQueueController()
+        val first = track("first")
+        val second = track("second")
+        controller.play(first)
+        controller.enqueue(second)
+        controller.cycleRepeatMode()
+
+        assertEquals(second, controller.advanceToCrossfadeItem(second.id))
+        assertEquals(first, controller.nextForCrossfadePreview())
+    }
+
+    @Test
+    fun crossfadePreviewSkipsShuffleRepeatOneAndSingleTrackLoops() {
+        val controller = PlaybackQueueController()
+        val first = track("first")
+        val second = track("second")
+        controller.play(first)
+        controller.enqueue(second)
+        controller.toggleShuffle()
+        assertNull(controller.nextForCrossfadePreview())
+
+        controller.toggleShuffle()
+        controller.cycleRepeatMode()
+        controller.cycleRepeatMode()
+        assertEquals(PlaybackRepeatMode.ONE, controller.snapshot().repeatMode)
+        assertNull(controller.nextForCrossfadePreview())
+    }
+
+    @Test
     fun savedLocalFileTrackConvertsToLocalPlaybackQueueItem() {
         val file = java.nio.file.Files.createTempFile("musikku-queue-local", ".flac").toFile()
         try {
