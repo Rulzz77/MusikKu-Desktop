@@ -100,6 +100,53 @@ class PlaybackQueueController(
     }
 
     /**
+     * Selects a candidate for crossfade without mutating queue/history. In shuffle mode
+     * the selected item is random, but the caller must later commit this exact ID so a
+     * second random draw cannot promote a different track from the one already prepared.
+     * Repeat One intentionally keeps its normal single-track behavior.
+     */
+    fun nextForCrossfadePreview(): PlaybackQueueItem? {
+        if (repeatMode == PlaybackRepeatMode.ONE) return null
+        val current = current() ?: return null
+        val upcoming = queue.filterNot { it.id == current.id }
+        if (upcoming.isNotEmpty()) {
+            return upcoming[if (shuffleEnabled && upcoming.size > 1) random.nextInt(upcoming.size) else 0]
+        }
+        if (repeatMode == PlaybackRepeatMode.ALL) {
+            val previousTracks = history.filterNot { it.id == current.id }
+            if (previousTracks.isNotEmpty()) {
+                return previousTracks[
+                    if (shuffleEnabled && previousTracks.size > 1) random.nextInt(previousTracks.size) else 0
+                ]
+            }
+        }
+        return null
+    }
+
+    /** Commits the exact item that was prepared, only if it is still eligible. */
+    fun advanceToCrossfadeItem(expectedItemId: String): PlaybackQueueItem? {
+        if (repeatMode == PlaybackRepeatMode.ONE) return null
+        val current = current() ?: return null
+
+        val upcomingIndex = queue.indexOfFirst { it.id == expectedItemId && it.id != current.id }
+        val selected = if (upcomingIndex >= 0) {
+            queue.removeAt(upcomingIndex)
+        } else if (repeatMode == PlaybackRepeatMode.ALL) {
+            val historyIndex = history.indexOfFirst { it.id == expectedItemId && it.id != current.id }
+            if (historyIndex < 0) return null
+            history.removeAt(historyIndex)
+        } else {
+            return null
+        }
+
+        rememberPlayed(current)
+        queue.removeAll { it.id == current.id }
+        queue.add(0, selected)
+        currentId = selected.id
+        return selected
+    }
+
+    /**
      * Advances to the next item. Automatic advancement honors Repeat One;
      * a manual Next always skips to another queued item when one exists.
      */
