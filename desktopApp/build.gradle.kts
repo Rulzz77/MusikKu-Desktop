@@ -46,7 +46,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe,
             )
             packageName = "MusikKu"
-            packageVersion = "0.1.0"
+            packageVersion = "0.1.1"
             description = "MusikKu Desktop music player"
             vendor = "MusikKu"
         }
