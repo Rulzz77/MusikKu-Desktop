@@ -79,4 +79,29 @@ data class PartySnapshot(
     val members: List<PartyMember> = emptyList(),
     val playback: PartyPlayback = PartyPlayback(),
     val queue: PartyQueue = PartyQueue(),
+    val serverMs: Long = 0,
+)
+
+/** The token is a bearer credential and must never be written to logs or URLs. */
+data class PartyMembership(
+    val code: String,
+    val token: String,
+    val you: PartyMember,
+    val party: PartySnapshot,
+    val serverMs: Long = 0,
+)
+
+data class PartyPreview(
+    val code: String = "",
+    val hostName: String = "",
+    val memberCount: Int = 0,
+    val maxMembers: Int = 5,
+    val isFull: Boolean = false,
+    val members: List<PartyPreviewMember> = emptyList(),
+)
+
+data class PartyPreviewMember(
+    val displayName: String = "",
+    val avatarUrl: String? = null,
+    val isHost: Boolean = false,
 )

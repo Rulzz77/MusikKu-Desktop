@@ -20,6 +20,7 @@ kotlin {
                 implementation("org.openani.mediamp:mediamp-all:0.5.3")
                 implementation("io.ktor:ktor-client-core:3.6.0")
                 implementation("io.ktor:ktor-client-okhttp:3.6.0")
+                implementation("io.ktor:ktor-client-websockets:3.6.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
                 implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.0")
