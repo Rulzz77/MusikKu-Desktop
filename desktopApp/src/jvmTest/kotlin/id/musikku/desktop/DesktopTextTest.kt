@@ -200,7 +200,7 @@ class DesktopTextTest {
             translateDesktopText("Pilih perangkat", DesktopLanguage.ENGLISH),
         )
         assertEquals(
-            "USB DAC appears when Windows and MPV detect its driver. Changing devices may reconnect the audio output.",
+            "A USB DAC appears when Windows and MPV detect its driver. Changing devices may reconnect the audio output.",
             translateDesktopText(
                 "USB DAC akan muncul di daftar saat driver Windows dan MPV mendeteksinya. Mengganti perangkat dapat membuat output audio tersambung ulang.",
                 DesktopLanguage.ENGLISH,
