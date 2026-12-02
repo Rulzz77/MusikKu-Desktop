@@ -23,11 +23,11 @@ internal data class DesktopAudioOutputDevice(
          */
         fun read(readProperty: (String) -> String?): List<DesktopAudioOutputDevice> {
             val found = linkedMapOf<String, DesktopAudioOutputDevice>()
-            repeat(MAX_DEVICE_COUNT) { index ->
+            for (index in 0 until MAX_DEVICE_COUNT) {
                 val prefix = "audio-device-list/$index"
                 val id = readProperty("$prefix/name")
                     ?.takeIf { it.isNotBlank() && it.length <= MAX_DEVICE_ID_LENGTH }
-                    ?: return@repeat
+                    ?: break
                 val description = readProperty("$prefix/description")
                     ?.takeIf { it.isNotBlank() && it.length <= MAX_DESCRIPTION_LENGTH }
                     ?: id
