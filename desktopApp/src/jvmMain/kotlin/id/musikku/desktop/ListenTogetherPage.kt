@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,7 +133,6 @@ fun ListenTogetherPage(
             PartyRoomCard(
                 state = state,
                 busy = busy,
-                notice = notice,
                 onCopyCode = {
                     runCatching {
                         Toolkit.getDefaultToolkit().systemClipboard.setContents(
@@ -299,7 +297,6 @@ fun ListenTogetherPage(
 private fun PartyRoomCard(
     state: DesktopPartyState,
     busy: Boolean,
-    notice: String?,
     onCopyCode: () -> Unit,
     onLeave: () -> Unit,
 ) {
@@ -428,7 +425,6 @@ private fun PartyRoomCard(
                     }
                 }
             }
-            notice?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
