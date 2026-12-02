@@ -37,6 +37,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image as SkiaImage
+import id.musikku.desktop.LocalDesktopReduceMotion
 
 /**
  * A separate, silent MPV instance for motion artwork. It never takes over the
@@ -51,8 +52,9 @@ internal fun DesktopCanvasArtworkPlayer(
     fallbackImageUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = LocalDesktopReduceMotion.current
     val validTrack = !trackKey.isNullOrBlank() && !title.isNullOrBlank() && !artist.isNullOrBlank()
-    var artwork by remember(trackKey, title, artist) { mutableStateOf<DesktopCanvasArtwork?>(null) }
+    var artwork by remember(trackKey, title, artist, reduceMotion) { mutableStateOf<DesktopCanvasArtwork?>(null) }
     var fallbackImage by remember(fallbackImageUrl) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
 
     LaunchedEffect(fallbackImageUrl) {
@@ -64,9 +66,11 @@ internal fun DesktopCanvasArtworkPlayer(
         }
     }
 
-    LaunchedEffect(trackKey, title, artist) {
+    LaunchedEffect(trackKey, title, artist, reduceMotion) {
         artwork = null
-        if (validTrack) {
+        // Reduced motion intentionally skips video artwork lookup and decoder
+        // creation; the static YouTube thumbnail remains visible instead.
+        if (validTrack && !reduceMotion) {
             artwork = DesktopCanvasRepository.canvasFor(
                 trackKey = requireNotNull(trackKey),
                 title = requireNotNull(title),
