@@ -97,6 +97,9 @@ import id.musikku.desktop.playback.toPlaybackQueueItem
 import id.musikku.desktop.library.DesktopLibraryRepository
 import id.musikku.desktop.library.DesktopPlaylist
 import id.musikku.desktop.library.DesktopSavedTrack
+import id.musikku.desktop.lyrics.DesktopLyricsRepository
+import id.musikku.desktop.lyrics.DesktopLyricsTranslation
+import id.musikku.desktop.lyrics.LyricsPage
 import id.musikku.desktop.spotify.SpotifyImportPage
 import id.musikku.desktop.spotify.SpotifyPlaylistImporter
 import java.util.UUID
@@ -132,6 +135,7 @@ private enum class Destination(val label: String, val icon: ImageVector, val eye
     Home("Home", Icons.Default.Home, "OVERVIEW"),
     Explore("Explore", Icons.Default.Explore, "DISCOVER"),
     Search("Search", Icons.Default.Search, "FIND YOUR SOUND"),
+    Lyrics("Lyrics", Icons.Default.MusicNote, "SYNCED LYRICS"),
     Spotify("Spotify Import", Icons.Default.PlaylistAdd, "PUBLIC PLAYLIST"),
     Library("Library", Icons.Default.Album, "YOUR COLLECTION"),
     Settings("Settings", Icons.Default.Settings, "PREFERENCES"),
@@ -144,6 +148,8 @@ fun MusikKuDesktopApp() {
             YouTubeMusicSearchRepository.close()
             YouTubeMusicStreamResolver.close()
             SpotifyPlaylistImporter.close()
+            DesktopLyricsRepository.close()
+            DesktopLyricsTranslation.close()
         }
     }
 
@@ -157,6 +163,7 @@ fun MusikKuDesktopApp() {
     var queueRevision by remember { mutableStateOf(0) }
     var showQueueDialog by rememberSaveable { mutableStateOf(false) }
     val queueSnapshot = remember(queueRevision) { queueController.snapshot() }
+    val lyricsPositionMs by audioEngine.player.currentPositionMillis.collectAsState()
     val sleepTimer = remember { SleepTimerController() }
     var sleepTimerRevision by remember { mutableStateOf(0) }
     var sleepTimerLabel by remember { mutableStateOf<String?>(null) }
@@ -528,6 +535,11 @@ fun MusikKuDesktopApp() {
                                 onEnqueueTrack = enqueueTrack,
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
                             )
+                            Destination.Lyrics -> LyricsPage(
+                                track = queueSnapshot.current,
+                                positionMs = lyricsPositionMs,
+                                onSeek = audioEngine::seekTo,
+                            )
                             Destination.Spotify -> SpotifyImportPage(
                                 onSavePlaylist = ::saveImportedPlaylist,
                                 onPlayTrack = playTrack,
@@ -573,6 +585,7 @@ fun MusikKuDesktopApp() {
                         onToggleShuffle = toggleShuffle,
                         onCycleRepeat = cycleRepeat,
                         onOpenQueue = { showQueueDialog = true },
+                        onOpenLyrics = { selected = Destination.Lyrics.name },
                         sleepTimerLabel = sleepTimerLabel,
                         onOpenSleepTimer = { showSleepTimerDialog = true },
                         volume = userVolume,
@@ -1842,6 +1855,7 @@ private fun PlayerDock(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenLyrics: () -> Unit,
     sleepTimerLabel: String?,
     onOpenSleepTimer: () -> Unit,
     volume: Float,
@@ -1977,6 +1991,9 @@ private fun PlayerDock(
                 }
                 IconButton(onClick = onOpenQueue) {
                     Icon(Icons.Default.QueueMusic, contentDescription = "Buka antrian, ${queueCount} lagu", tint = AccentLilac)
+                }
+                IconButton(onClick = onOpenLyrics) {
+                    Icon(Icons.Default.MusicNote, contentDescription = "Buka lirik", tint = AccentLilac)
                 }
                 if (sleepTimerLabel != null) {
                     Text(sleepTimerLabel, color = AccentPink, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
