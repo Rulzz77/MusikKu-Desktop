@@ -6,7 +6,7 @@ This is a tracking document, not a claim that every Android feature already work
 |---|---|---|
 | Application shell and navigation | Standalone resizable Windows app | Implemented in UI; Windows run validation pending |
 | Home / Explore / Search / Library | Desktop-optimized pages | UI implemented; YouTube Music guest search and local playlist Library integrated; remaining catalogue pages pending |
-| Settings | Persist dark/light theme, initial volume, startup destination and auto-next; separate JSON settings file | Implemented in code; Indonesian/English UI text and language preference persistence added. Windows restart and contrast validation pending |
+| Settings | Persist dark/light theme, initial volume, startup destination, auto-next and reduced motion; separate JSON settings file | Implemented in code; Indonesian/English UI text, language persistence, and reduced-motion toggle are implemented. Reduced motion keeps artwork static and disables animated lyric auto-scroll while leaving audio crossfade unchanged. Windows restart, readability and physical playback validation pending |
 | Local audio playback | File picker, MPV playback, play/pause, seek, software volume | Implemented in code; physical Windows audio validation pending |
 | Audio formats | MP3, AAC, FLAC, Opus, and MPV-supported formats | Supplied by the pinned MPV/FFmpeg runtime; sample-file matrix pending |
 | YouTube Music search and playback | Guest catalogue search, direct audio URL resolution, MPV streaming | Implemented in code; Windows live-stream validation pending |
