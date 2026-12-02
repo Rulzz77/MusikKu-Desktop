@@ -136,6 +136,8 @@ jobs:
           ### Included features
           - Local audio playback, YouTube Music guest search and direct streaming without Google sign-in
           - Local playlists, mixed local/online queue, playback history, shuffle, repeat, and public Spotify playlist import with manual match corrections
+          - Public Home discovery shelves for YouTube Music new releases, charts, and Explore
+          - Native in-app album, artist, and playlist detail pages with nested navigation, browse pagination, play, queue, and save-to-playlist actions
           - Live YouTube Music Explore mood/genre categories and browsable category shelves with play, queue, save-to-playlist, and search fallback
           - LRCLIB-synced lyrics, local LRC sidecars, and on-demand Indonesian/English translation
           - Sleep Timer with stop-after-track and fade-out
