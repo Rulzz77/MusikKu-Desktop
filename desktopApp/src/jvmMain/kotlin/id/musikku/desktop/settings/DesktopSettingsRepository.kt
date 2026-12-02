@@ -1,14 +1,17 @@
 package id.musikku.desktop.settings
 
+import id.musikku.desktop.DesktopEqualizer
 import id.musikku.desktop.library.DesktopLibraryRepository
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -27,6 +30,8 @@ data class DesktopSettings(
     val autoMixEnabled: Boolean = false,
     val crossfadeSeconds: Int = 6,
     val audioOutputDevice: String = "auto",
+    val equalizerEnabled: Boolean = false,
+    val equalizerBands: List<Float> = DesktopEqualizer.FLAT_GAINS,
 ) {
     fun validate(): DesktopSettings {
         require(preferredVolume.isFinite() && preferredVolume in 0f..1f) {
@@ -47,6 +52,7 @@ data class DesktopSettings(
         require(audioOutputDevice.isNotBlank() && audioOutputDevice.length <= MAX_AUDIO_OUTPUT_DEVICE_ID_LENGTH) {
             "Identitas perangkat audio tidak valid."
         }
+        DesktopEqualizer.validate(equalizerBands)
         return this
     }
 
@@ -100,6 +106,11 @@ class DesktopSettingsRepository(
             autoMixEnabled = root.boolean("autoMixEnabled") ?: false,
             crossfadeSeconds = root.int("crossfadeSeconds") ?: 6,
             audioOutputDevice = root.string("audioOutputDevice") ?: "auto",
+            equalizerEnabled = root.boolean("equalizerEnabled") ?: false,
+            equalizerBands = root["equalizerBands"]?.jsonArray?.map { band ->
+                band.jsonPrimitive.floatOrNull
+                    ?: error("Gain equalizer tidak valid di file pengaturan.")
+            } ?: DesktopEqualizer.FLAT_GAINS,
         )
         return settings.validate()
     }
@@ -117,6 +128,8 @@ class DesktopSettingsRepository(
             put("autoMixEnabled", JsonPrimitive(settings.autoMixEnabled))
             put("crossfadeSeconds", JsonPrimitive(settings.crossfadeSeconds))
             put("audioOutputDevice", JsonPrimitive(settings.audioOutputDevice))
+            put("equalizerEnabled", JsonPrimitive(settings.equalizerEnabled))
+            put("equalizerBands", JsonArray(settings.equalizerBands.map(::JsonPrimitive)))
         }
 
         val parent = settingsFile.toAbsolutePath().normalize().parent
