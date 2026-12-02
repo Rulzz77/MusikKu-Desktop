@@ -33,6 +33,7 @@ import java.util.Locale
 internal object YouTubeMusicSearchRepository {
     private const val MUSIC_ORIGIN = "https://music.youtube.com"
     private const val SEARCH_ENDPOINT = "$MUSIC_ORIGIN/youtubei/v1/search"
+    private const val BROWSE_ENDPOINT = "$MUSIC_ORIGIN/youtubei/v1/browse"
     private const val FALLBACK_CLIENT_VERSION = "1.20261013.15.00"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -105,6 +106,27 @@ internal object YouTubeMusicSearchRepository {
         return MusicSearchParser.parse(response, filter)
     }
 
+    /** Load YouTube Music's server-defined Explore categories without an account. */
+    suspend fun moodAndGenres(): List<MusicMoodGenreSection> {
+        ensureClientInfo()
+        val body = buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", "WEB_REMIX")
+                    put("clientVersion", clientVersion ?: FALLBACK_CLIENT_VERSION)
+                    put("hl", language())
+                    visitorData?.let { put("visitorData", it) }
+                }
+                putJsonObject("request") { put("useSsl", true) }
+            }
+            put("browseId", "FEmusic_moods_and_genres")
+        }
+        return MusicSearchParser.parseMoodAndGenres(
+            execute(body = body, continuation = null, endpoint = BROWSE_ENDPOINT),
+        )
+    }
+
+
     private fun requestBody(
         query: String?,
         filter: MusicSearchFilter,
@@ -127,9 +149,10 @@ internal object YouTubeMusicSearchRepository {
     private suspend fun execute(
         body: JsonObject,
         continuation: String?,
+        endpoint: String = SEARCH_ENDPOINT,
     ): JsonObject {
         val version = clientVersion ?: FALLBACK_CLIENT_VERSION
-        val response = client.post(SEARCH_ENDPOINT) {
+        val response = client.post(endpoint) {
             contentType(ContentType.Application.Json)
             parameter("prettyPrint", "false")
             parameter("hl", language())

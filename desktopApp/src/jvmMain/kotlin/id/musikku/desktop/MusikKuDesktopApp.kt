@@ -92,6 +92,7 @@ import org.openani.mediamp.isLoadingOrBuffering
 import org.openani.mediamp.isMediaLoaded
 import id.musikku.desktop.search.MusicBrowseType
 import id.musikku.desktop.search.MusicSearchEntry
+import id.musikku.desktop.search.MusicMoodGenreSection
 import id.musikku.desktop.search.MusicSearchFilter
 import id.musikku.desktop.search.YouTubeMusicSearchRepository
 import id.musikku.desktop.playback.YouTubeMusicStreamResolver
@@ -290,7 +291,8 @@ fun MusikKuDesktopApp() {
         mutableStateOf(initialSettings.exceptionOrNull()?.let { "Pengaturan gagal dimuat: ${it.message ?: "file tidak valid"}" })
     }
     var selected by rememberSaveable { mutableStateOf(appSettings.startDestination) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") } 
+    var searchRequestRevision by rememberSaveable { mutableStateOf(0) }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var localPlaybackOverride by remember { mutableStateOf(false) }
     var loadedQueueItemId by remember { mutableStateOf<String?>(null) }
@@ -1206,6 +1208,7 @@ fun MusikKuDesktopApp() {
                                 onSearch = { selected = Destination.Search.name },
                                 onSearchQuery = { query ->
                                     searchQuery = query
+                                    searchRequestRevision += 1
                                     selected = Destination.Search.name
                                 },
                                 onLibrary = { selected = Destination.Library.name },
@@ -1219,12 +1222,14 @@ fun MusikKuDesktopApp() {
                             Destination.Explore -> ExplorePage(
                                 onSearchQuery = { query ->
                                     searchQuery = query
+                                    searchRequestRevision += 1
                                     selected = Destination.Search.name
                                 },
                                 onSpotifyImport = { selected = Destination.Spotify.name },
                             )
                             Destination.Search -> SearchPage(
                                 query = searchQuery,
+                                searchRequestRevision = searchRequestRevision,
                                 onQueryChange = { searchQuery = it },
                                 onPlayTrack = playTrack,
                                 onEnqueueTrack = enqueueTrack,
@@ -1851,18 +1856,50 @@ private fun ExplorePage(
     onSearchQuery: (String) -> Unit,
     onSpotifyImport: () -> Unit,
 ) {
+    var reloadRevision by remember { mutableStateOf(0) }
+    var categories by remember { mutableStateOf<List<MusicMoodGenreSection>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(reloadRevision) {
+        isLoading = true
+        loadError = null
+        try {
+            categories = YouTubeMusicSearchRepository.moodAndGenres()
+            if (categories.isEmpty()) {
+                loadError = "YouTube Music belum mengirim kategori Explore."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            categories = emptyList()
+            loadError = "Kategori YouTube Music gagal dimuat. Coba lagi atau gunakan pintasan pencarian."
+        } finally {
+            isLoading = false
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Jelajahi musik", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Pilih genre atau suasana, lalu MusikKu akan mencari lagu dari katalog YouTube Music. Koneksi internet diperlukan; tidak perlu login.",
-                color = MutedText,
-                fontSize = 12.sp,
-                lineHeight = 19.sp,
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Jelajahi musik", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Kategori genre dan suasana diambil langsung dari katalog YouTube Music dalam mode guest. Tidak perlu login.",
+                    color = MutedText,
+                    fontSize = 12.sp,
+                    lineHeight = 19.sp,
+                )
+            }
+            TextButton(onClick = { reloadRevision += 1 }, enabled = !isLoading) {
+                Text("Muat ulang", color = AccentPink, fontSize = 10.sp)
+            }
         }
 
         Surface(color = Color(0xFF24332F), shape = RoundedCornerShape(15.dp)) {
@@ -1873,23 +1910,50 @@ private fun ExplorePage(
             ) {
                 Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFF9FE0C8), modifier = Modifier.size(20.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Pencarian YouTube Music · Guest", color = Color(0xFFB7E8D6), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Kategori di bawah membuka hasil lagu yang bisa diputar, dimasukkan ke antrian, atau disimpan.", color = Color(0xFFD3E9E1), fontSize = 10.sp)
+                    Text("YouTube Music · Guest", color = Color(0xFFB7E8D6), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Pilih kategori untuk langsung mencari lagu yang sesuai.", color = Color(0xFFD3E9E1), fontSize = 10.sp)
                 }
             }
         }
 
-        ExploreCategorySection(
-            title = "GENRE",
-            categories = DesktopExploreCatalog.genres,
-            onSearch = onSearchQuery,
-        )
+        if (isLoading && categories.isEmpty()) {
+            Surface(color = RaisedSurface, shape = RoundedCornerShape(17.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentPink, strokeWidth = 2.dp)
+                    Text("Memuat kategori musik dari YouTube Music...", color = MutedText, fontSize = 11.sp)
+                }
+            }
+        }
 
-        ExploreCategorySection(
-            title = "SUASANA",
-            categories = DesktopExploreCatalog.moods,
-            onSearch = onSearchQuery,
-        )
+        loadError?.let { message ->
+            Surface(color = Color(0xFF3A252D), shape = RoundedCornerShape(14.dp)) {
+                Text(
+                    message,
+                    color = Color(0xFFFFC5D0),
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                )
+            }
+        }
+
+        if (categories.isNotEmpty()) {
+            categories.forEach { section ->
+                ExploreCategorySection(
+                    title = section.title,
+                    categories = section.items.map { item -> ExploreCategory(item.title, item.title) },
+                    onSearch = onSearchQuery,
+                )
+            }
+        } else if (!isLoading) {
+            Text("PINTASAN PENCARIAN", color = MutedText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            ExploreCategorySection("GENRE", DesktopExploreCatalog.genres, onSearchQuery)
+            ExploreCategorySection("SUASANA", DesktopExploreCatalog.moods, onSearchQuery)
+        }
 
         Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
             Row(
@@ -1916,6 +1980,7 @@ private fun ExplorePage(
 @Composable
 private fun SearchPage(
     query: String,
+    searchRequestRevision: Int,
     onQueryChange: (String) -> Unit,
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
     onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
@@ -1966,6 +2031,13 @@ private fun SearchPage(
             } finally {
                 isLoading = false
             }
+        }
+    }
+
+    LaunchedEffect(searchRequestRevision) {
+        if (searchRequestRevision > 0 && query.isNotBlank()) {
+            selectedFilterName = MusicSearchFilter.SONGS.name
+            search(MusicSearchFilter.SONGS)
         }
     }
 

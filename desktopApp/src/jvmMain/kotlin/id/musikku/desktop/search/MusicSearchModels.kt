@@ -40,3 +40,16 @@ data class MusicSearchPage(
     val entries: List<MusicSearchEntry>,
     val continuation: String?,
 )
+
+/** A server-defined group of mood and genre shortcuts returned by YouTube Music Explore. */
+data class MusicMoodGenreSection(
+    val title: String,
+    val items: List<MusicMoodGenre>,
+)
+
+/** A category button and the exact browse target returned by YouTube Music. */
+data class MusicMoodGenre(
+    val title: String,
+    val browseId: String,
+    val params: String?,
+)

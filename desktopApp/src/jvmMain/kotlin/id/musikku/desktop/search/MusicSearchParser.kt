@@ -34,6 +34,56 @@ internal object MusicSearchParser {
         return MusicSearchPage(entries, continuationToken(response))
     }
 
+    /**
+     * Parse the server-authored mood and genre grids returned by the WEB_REMIX browse endpoint.
+     * The first "For you" grid can repeat buttons shown again in the genre sections, so it is
+     * omitted along with any earlier section that only duplicates later category targets.
+     */
+    fun parseMoodAndGenres(response: JsonObject): List<MusicMoodGenreSection> {
+        val sections = response.obj("contents")
+            .obj("singleColumnBrowseResultsRenderer")
+            .array("tabs")
+            ?.firstOrNull()
+            .obj("tabRenderer")
+            .obj("content")
+            .obj("sectionListRenderer")
+            .array("contents")
+            .orEmpty()
+
+        val parsed = sections.mapNotNull { section ->
+            val grid = section.obj("gridRenderer") ?: return@mapNotNull null
+            val title = grid.obj("header")
+                .obj("gridHeaderRenderer")
+                .obj("title")
+                .runs()
+            val items = grid.array("items").orEmpty().mapNotNull { item ->
+                val button = item.obj("musicNavigationButtonRenderer") ?: return@mapNotNull null
+                val endpoint = button.obj("clickCommand").obj("browseEndpoint")
+                    ?: button.obj("navigationEndpoint").obj("browseEndpoint")
+                    ?: return@mapNotNull null
+                val browseId = endpoint.str("browseId")?.takeIf(String::isNotBlank)
+                    ?: return@mapNotNull null
+                val label = button.obj("buttonText").runs().takeIf(String::isNotBlank)
+                    ?: return@mapNotNull null
+                MusicMoodGenre(
+                    title = label,
+                    browseId = browseId,
+                    params = endpoint.str("params"),
+                )
+            }
+            if (title.isBlank() || items.isEmpty()) null else MusicMoodGenreSection(title, items)
+        }
+
+        return parsed.filterIndexed { index, section ->
+            val laterTargets = parsed.drop(index + 1)
+                .flatMapTo(HashSet()) { it.items.map { item -> item.browseId to item.params } }
+            val containsDuplicateShortcut = section.items.any {
+                (it.browseId to it.params) in laterTargets
+            }
+            !containsDuplicateShortcut && !section.title.equals("For you", ignoreCase = true)
+        }
+    }
+
     private fun accept(entry: MusicSearchEntry, filter: MusicSearchFilter): Boolean = when (filter) {
         MusicSearchFilter.ALL -> true
         MusicSearchFilter.SONGS -> entry is MusicSearchEntry.Track
