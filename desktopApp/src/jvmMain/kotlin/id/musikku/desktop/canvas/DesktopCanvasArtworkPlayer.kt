@@ -2,6 +2,7 @@ package id.musikku.desktop.canvas
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,12 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.awt.LocalAwtWindow
+import androidx.compose.ui.awt.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
 import org.openani.mediamp.compose.MediampPlayerSurface
 import org.openani.mediamp.isMediaLoaded
 import org.openani.mediamp.mpv.MpvMediampPlayerFactory
 import org.openani.mediamp.source.UriMediaData
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 
 /**
  * A separate, silent MPV instance for motion artwork. It never takes over the
@@ -41,10 +48,21 @@ internal fun DesktopCanvasArtworkPlayer(
     title: String?,
     artist: String?,
     isPlaying: Boolean,
+    fallbackImageUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val validTrack = !trackKey.isNullOrBlank() && !title.isNullOrBlank() && !artist.isNullOrBlank()
     var artwork by remember(trackKey, title, artist) { mutableStateOf<DesktopCanvasArtwork?>(null) }
+    var fallbackImage by remember(fallbackImageUrl) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+
+    LaunchedEffect(fallbackImageUrl) {
+        fallbackImage = null
+        val url = fallbackImageUrl?.takeIf(::isSafeArtworkImageUrl) ?: return@LaunchedEffect
+        val bytes = DesktopCanvasRepository.fetchArtworkImageBytes(url) ?: return@LaunchedEffect
+        fallbackImage = withContext(Dispatchers.IO) {
+            runCatching { ImageIO.read(ByteArrayInputStream(bytes))?.toComposeImageBitmap() }.getOrNull()
+        }
+    }
 
     LaunchedEffect(trackKey, title, artist) {
         artwork = null
@@ -63,12 +81,21 @@ internal fun DesktopCanvasArtworkPlayer(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            Icons.Default.MusicNote,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.fillMaxSize(0.42f),
-        )
+        if (fallbackImage != null) {
+            Image(
+                bitmap = requireNotNull(fallbackImage),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Icon(
+                Icons.Default.MusicNote,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.fillMaxSize(0.42f),
+            )
+        }
         artwork?.let { resolved ->
             SilentCanvasVideoSurface(
                 artwork = resolved,
