@@ -91,6 +91,7 @@ import org.openani.mediamp.MediaStatus
 import org.openani.mediamp.isLoadingOrBuffering
 import org.openani.mediamp.isMediaLoaded
 import id.musikku.desktop.search.MusicBrowseType
+import id.musikku.desktop.search.MusicMoodGenre
 import id.musikku.desktop.search.MusicSearchEntry
 import id.musikku.desktop.search.MusicMoodGenreSection
 import id.musikku.desktop.search.MusicSearchFilter
@@ -1226,6 +1227,9 @@ fun MusikKuDesktopApp() {
                                     selected = Destination.Search.name
                                 },
                                 onSpotifyImport = { selected = Destination.Spotify.name },
+                                onPlayTrack = playTrack,
+                                onEnqueueTrack = enqueueTrack,
+                                onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
                             )
                             Destination.Search -> SearchPage(
                                 query = searchQuery,
@@ -1855,11 +1859,19 @@ private fun SmallStatusCard(
 private fun ExplorePage(
     onSearchQuery: (String) -> Unit,
     onSpotifyImport: () -> Unit,
+    onPlayTrack: (MusicSearchEntry.Track) -> Unit,
+    onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
+    onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
 ) {
     var reloadRevision by remember { mutableStateOf(0) }
     var categories by remember { mutableStateOf<List<MusicMoodGenreSection>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember { mutableStateOf<MusicMoodGenre?>(null) }
+    var categoryReloadRevision by remember { mutableStateOf(0) }
+    var categoryEntries by remember { mutableStateOf<List<MusicSearchEntry>>(emptyList()) }
+    var categoryIsLoading by remember { mutableStateOf(false) }
+    var categoryLoadError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(reloadRevision) {
         isLoading = true
@@ -1878,6 +1890,35 @@ private fun ExplorePage(
             isLoading = false
         }
     }
+
+    LaunchedEffect(selectedCategory?.browseId, selectedCategory?.params, categoryReloadRevision) {
+        val category = selectedCategory
+        if (category == null) {
+            categoryEntries = emptyList()
+            categoryLoadError = null
+            categoryIsLoading = false
+            return@LaunchedEffect
+        }
+
+        categoryIsLoading = true
+        categoryLoadError = null
+        categoryEntries = emptyList()
+        try {
+            val page = YouTubeMusicSearchRepository.browseCategory(category.browseId, category.params)
+            categoryEntries = page.entries
+            if (page.entries.isEmpty()) {
+                categoryLoadError = "Kategori ini belum mengirim daftar lagu atau playlist."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            categoryEntries = emptyList()
+            categoryLoadError = "Isi kategori gagal dimuat. Periksa koneksi lalu coba lagi."
+        } finally {
+            categoryIsLoading = false
+        }
+    }
+
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -1941,18 +1982,108 @@ private fun ExplorePage(
             }
         }
 
-        if (categories.isNotEmpty()) {
-            categories.forEach { section ->
-                ExploreCategorySection(
-                    title = section.title,
-                    categories = section.items.map { item -> ExploreCategory(item.title, item.title) },
-                    onSearch = onSearchQuery,
-                )
+        val activeCategory = selectedCategory
+        if (activeCategory == null) {
+            if (categories.isNotEmpty()) {
+                categories.forEach { section ->
+                    ExploreServerCategorySection(
+                        title = section.title,
+                        categories = section.items,
+                        onCategoryClick = { selectedCategory = it },
+                    )
+                }
+            } else if (!isLoading) {
+                Text("PINTASAN PENCARIAN", color = MutedText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                ExploreCategorySection("GENRE", DesktopExploreCatalog.genres, onSearchQuery)
+                ExploreCategorySection("SUASANA", DesktopExploreCatalog.moods, onSearchQuery)
             }
-        } else if (!isLoading) {
-            Text("PINTASAN PENCARIAN", color = MutedText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            ExploreCategorySection("GENRE", DesktopExploreCatalog.genres, onSearchQuery)
-            ExploreCategorySection("SUASANA", DesktopExploreCatalog.moods, onSearchQuery)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = { selectedCategory = null }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = PrimaryText)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(activeCategory.title, color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Dari katalog YouTube Music", color = MutedText, fontSize = 10.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onSearchQuery(activeCategory.title) }) {
+                        Text("Cari kategori", color = AccentPink, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { categoryReloadRevision += 1 }, enabled = !categoryIsLoading) {
+                        Text("Muat ulang", color = AccentPink, fontSize = 10.sp)
+                    }
+                }
+            }
+
+            if (categoryIsLoading && categoryEntries.isEmpty()) {
+                Surface(color = RaisedSurface, shape = RoundedCornerShape(17.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentPink, strokeWidth = 2.dp)
+                        Text("Memuat isi kategori...", color = MutedText, fontSize = 11.sp)
+                    }
+                }
+            }
+
+            categoryLoadError?.let { message ->
+                Surface(color = Color(0xFF3A252D), shape = RoundedCornerShape(14.dp)) {
+                    Text(
+                        message,
+                        color = Color(0xFFFFC5D0),
+                        fontSize = 11.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    )
+                }
+            }
+
+            categoryEntries.forEach { entry ->
+                when (entry) {
+                    is MusicSearchEntry.Track -> SearchResultRow(
+                        title = entry.title,
+                        subtitle = listOf(entry.artist, entry.durationText).filterNotNull().joinToString(" • "),
+                        type = "LAGU",
+                        icon = Icons.Default.MusicNote,
+                        onPlay = { onPlayTrack(entry) },
+                        onEnqueue = { onEnqueueTrack(entry) },
+                        onAddToPlaylist = { onAddTrackToPlaylist(entry) },
+                        onOpen = {
+                            openExternalUrl("https://music.youtube.com/watch?v=${entry.videoId}")
+                                ?.let { categoryLoadError = it }
+                        },
+                    )
+                    is MusicSearchEntry.Browse -> SearchResultRow(
+                        title = entry.title,
+                        subtitle = entry.subtitle,
+                        type = when (entry.type) {
+                            MusicBrowseType.ALBUM -> "ALBUM"
+                            MusicBrowseType.ARTIST -> "ARTIS"
+                            MusicBrowseType.PLAYLIST -> "PLAYLIST"
+                            MusicBrowseType.OTHER -> "MUSIK"
+                        },
+                        icon = when (entry.type) {
+                            MusicBrowseType.ALBUM -> Icons.Default.Album
+                            MusicBrowseType.ARTIST -> Icons.Default.Groups
+                            MusicBrowseType.PLAYLIST -> Icons.Default.QueueMusic
+                            MusicBrowseType.OTHER -> Icons.Default.MusicNote
+                        },
+                        onOpen = {
+                            openExternalUrl("https://music.youtube.com/browse/${entry.browseId}")
+                                ?.let { categoryLoadError = it }
+                        },
+                    )
+                }
+            }
         }
 
         Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
@@ -1972,6 +2103,34 @@ private fun ExplorePage(
                 ) {
                     Text("Buka impor", fontSize = 10.sp)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExploreServerCategorySection(
+    title: String,
+    categories: List<MusicMoodGenre>,
+    onCategoryClick: (MusicMoodGenre) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        categories.chunked(3).forEach { rowCategories ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                rowCategories.forEach { category ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onCategoryClick(category) },
+                        label = { Text(category.title, fontSize = 10.sp) },
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                }
+                repeat(3 - rowCategories.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

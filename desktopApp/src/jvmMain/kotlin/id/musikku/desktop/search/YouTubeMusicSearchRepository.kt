@@ -126,6 +126,28 @@ internal object YouTubeMusicSearchRepository {
         )
     }
 
+    /** Fetch the music shelves behind a server-provided mood or genre button. */
+    suspend fun browseCategory(browseId: String, params: String?): MusicSearchPage {
+        require(browseId.isNotBlank()) { "Kategori musik tidak memiliki browse ID." }
+        ensureClientInfo()
+        val body = buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", "WEB_REMIX")
+                    put("clientVersion", clientVersion ?: FALLBACK_CLIENT_VERSION)
+                    put("hl", language())
+                    visitorData?.let { put("visitorData", it) }
+                }
+                putJsonObject("request") { put("useSsl", true) }
+            }
+            put("browseId", browseId)
+            params?.takeIf(String::isNotBlank)?.let { put("params", it) }
+        }
+        val response = execute(body = body, continuation = null, endpoint = BROWSE_ENDPOINT)
+        return MusicSearchParser.parse(response, MusicSearchFilter.ALL)
+    }
+
+
 
     private fun requestBody(
         query: String?,

@@ -89,6 +89,74 @@ class MusicSearchParserTest {
     }
 
     @Test
+    fun parsesTrackAndBrowseCardsFromExploreCategoryShelves() {
+        val json = """
+            {
+              "contents": [
+                {
+                  "musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "Song from Mood"}]},
+                    "subtitle": {"runs": [{"text": "Song • Example Artist • 3:42"}]},
+                    "navigationEndpoint": {"watchEndpoint": {"videoId": "mood-track"}},
+                    "thumbnailRenderer": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                      {"url": "https://example.invalid/song.jpg", "width": 120, "height": 120}
+                    ]}}}
+                  }
+                },
+                {
+                  "musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "Mood Playlist"}]},
+                    "subtitle": {"runs": [{"text": "Playlist • 25 songs"}]},
+                    "navigationEndpoint": {
+                      "browseEndpoint": {
+                        "browseId": "VLPLmood",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {"pageType": "MUSIC_PAGE_TYPE_PLAYLIST"}
+                        }
+                      }
+                    },
+                    "thumbnailRenderer": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                      {"url": "https://example.invalid/playlist.jpg", "width": 544, "height": 544}
+                    ]}}}
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val page = MusicSearchParser.parse(Json.parseToJsonElement(json).jsonObject, MusicSearchFilter.ALL)
+
+        val track = assertIs<MusicSearchEntry.Track>(page.entries[0])
+        assertEquals("mood-track", track.videoId)
+        assertEquals("Example Artist", track.artist)
+        assertEquals("3:42", track.durationText)
+
+        val playlist = assertIs<MusicSearchEntry.Browse>(page.entries[1])
+        assertEquals("Mood Playlist", playlist.title)
+        assertEquals("VLPLmood", playlist.browseId)
+        assertEquals(MusicBrowseType.PLAYLIST, playlist.type)
+    }
+
+    @Test
+    fun ignoresWidescreenMusicVideosFromTwoRowCategoryCards() {
+        val json = """
+            {
+              "musicTwoRowItemRenderer": {
+                "title": {"runs": [{"text": "Official Video"}]},
+                "subtitle": {"runs": [{"text": "Video • Example Artist • 3:42"}]},
+                "navigationEndpoint": {"watchEndpoint": {"videoId": "widescreen-video"}},
+                "thumbnailRenderer": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                  {"url": "https://example.invalid/video.jpg", "width": 544, "height": 306}
+                ]}}}
+              }
+            }
+        """.trimIndent()
+
+        val page = MusicSearchParser.parse(Json.parseToJsonElement(json).jsonObject, MusicSearchFilter.ALL)
+        assertEquals(emptyList(), page.entries)
+    }
+
+    @Test
     fun deduplicatesTracksByVideoIdAndReadsContinuation() {
         val json = """
             {
