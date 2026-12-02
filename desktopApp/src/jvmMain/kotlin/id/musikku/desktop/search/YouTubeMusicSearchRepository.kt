@@ -153,6 +153,18 @@ internal object YouTubeMusicSearchRepository {
         return MusicSearchParser.parse(response, MusicSearchFilter.ALL)
     }
 
+    /** Continue a YouTube Music browse response using its browse continuation token. */
+    suspend fun nextBrowsePage(token: String): MusicSearchPage {
+        require(token.isNotBlank()) { "Token katalog berikutnya kosong." }
+        ensureClientInfo()
+        val response = execute(
+            body = requestBody(query = null, filter = MusicSearchFilter.ALL, continuation = token),
+            continuation = token,
+            endpoint = BROWSE_ENDPOINT,
+        )
+        return MusicSearchParser.parse(response, MusicSearchFilter.ALL)
+    }
+
     /**
      * Load public YouTube Music shelves without a Google account.
      * Successful shelves are cached for 15 minutes while the user navigates.
