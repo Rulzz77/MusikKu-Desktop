@@ -766,7 +766,9 @@ fun MusikKuDesktopApp() {
                     crossfadeSeconds = appSettings.crossfadeSeconds,
                 )
                 audioEngine.updateCrossfade(progress)
-                audioEngine.setCrossfadePlayback(activeState.isPlaying)
+                audioEngine.setCrossfadePlayback(
+                    activeState.isPlaying || activeState.mediaStatus == MediaStatus.Ended,
+                )
                 if (progress >= 1f) break
                 delay(50L)
             }
