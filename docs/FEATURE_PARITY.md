@@ -16,7 +16,7 @@ This is a tracking document, not a claim that every Android feature already work
 | Queue, playback history, shuffle, repeat | Add to queue from search, queue dialog, next/previous, automatic next on track end | Implemented in code; real Windows playback transition validation pending |
 | Sleep timer | 5-minute to 12-hour countdown, stop after current track, and a 30-second volume fade | Implemented in code; playback timing and fade validation pending on Windows |
 | Lyrics and translation | LRCLIB synced lines, local .lrc sidecars, seek-to-line, and on-demand Indonesian/English translation | Implemented in code; live provider, translation service and Windows sync validation pending |
-| Canvas / artwork motion | Desktop video decoding and rendering | Planned |
+| Canvas / artwork motion | Silent looping MPV surface; verified Apple Music, Tidal and community motion artwork; YouTube thumbnail fallback | Implemented in code; Windows hardware decode, loop, pause/resume and cache validation pending. Original Spotify Canvas session integration is not included yet |
 | Offline library and file management | Copy user-selected audio into app-managed storage; hash-based duplicate detection; play and remove managed copies | Implemented in code; Windows file operations, storage and playback validation pending. Online-stream downloads are not implemented |
 | Equalizer / AutoMix / crossfade | Windows audio pipeline | Planned |
 | Listen Together | Existing party protocol with desktop lifecycle handling | Planned |
