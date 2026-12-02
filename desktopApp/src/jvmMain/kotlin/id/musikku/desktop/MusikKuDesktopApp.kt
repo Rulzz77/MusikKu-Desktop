@@ -295,6 +295,7 @@ fun MusikKuDesktopApp() {
     var selected by rememberSaveable { mutableStateOf(appSettings.startDestination) }
     var searchQuery by rememberSaveable { mutableStateOf("") } 
     var searchRequestRevision by rememberSaveable { mutableStateOf(0) }
+    var browseStack by remember { mutableStateOf<List<MusicSearchEntry.Browse>>(emptyList()) }
     var currentFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var localPlaybackOverride by remember { mutableStateOf(false) }
     var loadedQueueItemId by remember { mutableStateOf<String?>(null) }
@@ -1180,7 +1181,10 @@ fun MusikKuDesktopApp() {
         ) {
             Sidebar(
                 selected = destination,
-                onSelect = { selected = it.name },
+                onSelect = {
+                    browseStack = emptyList()
+                    selected = it.name
+                },
                 modifier = Modifier.width(224.dp).fillMaxHeight(),
             )
 
@@ -1194,6 +1198,7 @@ fun MusikKuDesktopApp() {
                         destination = destination,
                         query = searchQuery,
                         onQueryChange = {
+                            browseStack = emptyList()
                             searchQuery = it
                             selected = Destination.Search.name
                         },
@@ -1205,6 +1210,16 @@ fun MusikKuDesktopApp() {
                             .fillMaxWidth()
                             .padding(horizontal = 30.dp),
                     ) {
+                        if (browseStack.isNotEmpty()) {
+                            MusicBrowseDetailPage(
+                                browse = browseStack.last(),
+                                onBack = { browseStack = browseStack.dropLast(1) },
+                                onOpenBrowse = { browseStack = browseStack + it },
+                                onPlayTrack = playTrack,
+                                onEnqueueTrack = enqueueTrack,
+                                onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
+                            )
+                        } else {
                         when (destination) {
                             Destination.Home -> HomePage(
                                 onSearch = { selected = Destination.Search.name },
@@ -1219,6 +1234,7 @@ fun MusikKuDesktopApp() {
                                 onPlayTrack = playTrack,
                                 onEnqueueTrack = enqueueTrack,
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
+                                onOpenBrowse = { browseStack = browseStack + it },
                                 onOpenFile = openLocalFile,
                                 playlistCount = playlists.size,
                                 savedTrackCount = playlists.sumOf { it.tracks.size },
@@ -1234,6 +1250,7 @@ fun MusikKuDesktopApp() {
                                 onPlayTrack = playTrack,
                                 onEnqueueTrack = enqueueTrack,
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
+                                onOpenBrowse = { browseStack = browseStack + it },
                             )
                             Destination.Search -> SearchPage(
                                 query = searchQuery,
@@ -1242,6 +1259,7 @@ fun MusikKuDesktopApp() {
                                 onPlayTrack = playTrack,
                                 onEnqueueTrack = enqueueTrack,
                                 onAddTrackToPlaylist = { track -> trackToAddToPlaylist = track },
+                                onOpenBrowse = { browseStack = browseStack + it },
                             )
                             Destination.Lyrics -> LyricsPage(
                                 track = displayedTrack,
@@ -1314,6 +1332,7 @@ fun MusikKuDesktopApp() {
                                 onCreateBackup = ::createLibraryBackup,
                                 onRestoreBackup = ::selectLibraryBackupToRestore,
                             )
+                        }
                         }
                     }
 
@@ -1629,6 +1648,7 @@ private fun HomePage(
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
     onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
     onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
+    onOpenBrowse: (MusicSearchEntry.Browse) -> Unit,
     onOpenFile: () -> Unit,
     playlistCount: Int,
     savedTrackCount: Int,
@@ -1756,6 +1776,7 @@ private fun HomePage(
             onPlayTrack = onPlayTrack,
             onEnqueueTrack = onEnqueueTrack,
             onAddTrackToPlaylist = onAddTrackToPlaylist,
+            onOpenBrowse = onOpenBrowse,
             onSearch = onSearch,
         )
 
@@ -1814,6 +1835,7 @@ private fun HomeDiscoveryShelfSection(
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
     onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
     onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
+    onOpenBrowse: (MusicSearchEntry.Browse) -> Unit,
     onSearch: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -1889,7 +1911,7 @@ private fun HomeDiscoveryShelfSection(
                                 MusicBrowseType.PLAYLIST -> Icons.Default.QueueMusic
                                 MusicBrowseType.OTHER -> Icons.Default.MusicNote
                             },
-                            onOpen = { openExternalUrl("https://music.youtube.com/browse/${entry.browseId}") },
+                            onOpen = { onOpenBrowse(entry) },
                         )
                     }
                 }
@@ -1998,6 +2020,7 @@ private fun ExplorePage(
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
     onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
     onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
+    onOpenBrowse: (MusicSearchEntry.Browse) -> Unit,
 ) {
     var reloadRevision by remember { mutableStateOf(0) }
     var categories by remember { mutableStateOf<List<MusicMoodGenreSection>>(emptyList()) }
@@ -2213,10 +2236,7 @@ private fun ExplorePage(
                             MusicBrowseType.PLAYLIST -> Icons.Default.QueueMusic
                             MusicBrowseType.OTHER -> Icons.Default.MusicNote
                         },
-                        onOpen = {
-                            openExternalUrl("https://music.youtube.com/browse/${entry.browseId}")
-                                ?.let { categoryLoadError = it }
-                        },
+                        onOpen = { onOpenBrowse(entry) },
                     )
                 }
             }
@@ -2280,6 +2300,7 @@ private fun SearchPage(
     onPlayTrack: (MusicSearchEntry.Track) -> Unit,
     onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
     onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
+    onOpenBrowse: (MusicSearchEntry.Browse) -> Unit,
 ) {
     var selectedFilterName by rememberSaveable { mutableStateOf(MusicSearchFilter.SONGS.name) }
     val selectedFilter = MusicSearchFilter.valueOf(selectedFilterName)
@@ -2483,7 +2504,7 @@ private fun SearchPage(
                             MusicBrowseType.OTHER -> "MUSIC"
                         },
                         icon = Icons.Default.Album,
-                        onOpen = { openResult("https://music.youtube.com/browse/${entry.browseId}") },
+                        onOpen = { onOpenBrowse(entry) },
                     )
                 }
             }
@@ -2505,6 +2526,171 @@ private fun SearchPage(
             }
         } else {
             EmptySearchState()
+        }
+    }
+}
+
+@Composable
+private fun MusicBrowseDetailPage(
+    browse: MusicSearchEntry.Browse,
+    onBack: () -> Unit,
+    onOpenBrowse: (MusicSearchEntry.Browse) -> Unit,
+    onPlayTrack: (MusicSearchEntry.Track) -> Unit,
+    onEnqueueTrack: (MusicSearchEntry.Track) -> Unit,
+    onAddTrackToPlaylist: (MusicSearchEntry.Track) -> Unit,
+) {
+    var reloadRevision by remember { mutableStateOf(0) }
+    var entries by remember { mutableStateOf<List<MusicSearchEntry>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(browse.browseId, reloadRevision) {
+        isLoading = true
+        errorMessage = null
+        entries = emptyList()
+        try {
+            val page = YouTubeMusicSearchRepository.browseCategory(browse.browseId, null)
+            entries = page.entries
+            if (page.entries.isEmpty()) {
+                errorMessage = "Halaman ini belum mengirim daftar lagu musik."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            errorMessage = "Gagal memuat halaman musik. Periksa koneksi lalu coba lagi."
+        } finally {
+            isLoading = false
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentLilac)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        browse.title,
+                        color = PrimaryText,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        when (browse.type) {
+                            MusicBrowseType.ALBUM -> "ALBUM"
+                            MusicBrowseType.ARTIST -> "ARTIS"
+                            MusicBrowseType.PLAYLIST -> "PLAYLIST"
+                            MusicBrowseType.OTHER -> "MUSIK"
+                        },
+                        color = AccentLilac,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                    )
+                }
+            }
+            TextButton(
+                onClick = {
+                    openExternalUrl("https://music.youtube.com/browse/${browse.browseId}")
+                        ?.let { errorMessage = it }
+                },
+            ) {
+                Icon(Icons.Default.OpenInNew, contentDescription = null, tint = AccentPink, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("YouTube Music", color = AccentPink, fontSize = 10.sp)
+            }
+        }
+
+        if (browse.subtitle.isNotBlank()) {
+            Text(browse.subtitle, color = MutedText, fontSize = 11.sp, lineHeight = 17.sp)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Isi katalog", color = PrimaryText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { reloadRevision += 1 }, enabled = !isLoading) {
+                Text("Muat ulang", color = AccentPink, fontSize = 10.sp)
+            }
+        }
+
+        if (isLoading && entries.isEmpty()) {
+            Surface(color = RaisedSurface, shape = RoundedCornerShape(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentPink, strokeWidth = 2.dp)
+                    Text("Memuat halaman musik...", color = MutedText, fontSize = 11.sp)
+                }
+            }
+        }
+
+        errorMessage?.let { message ->
+            Surface(color = RaisedSurface, shape = RoundedCornerShape(14.dp)) {
+                Text(
+                    message,
+                    color = MutedText,
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                )
+            }
+        }
+
+        entries.forEach { entry ->
+            when (entry) {
+                is MusicSearchEntry.Track -> SearchResultRow(
+                    title = entry.title,
+                    subtitle = listOf(entry.artist, entry.durationText).filterNotNull().joinToString(" • "),
+                    type = "LAGU",
+                    icon = Icons.Default.MusicNote,
+                    onPlay = { onPlayTrack(entry) },
+                    onEnqueue = { onEnqueueTrack(entry) },
+                    onAddToPlaylist = { onAddTrackToPlaylist(entry) },
+                    onOpen = {
+                        openExternalUrl("https://music.youtube.com/watch?v=${entry.videoId}")
+                            ?.let { errorMessage = it }
+                    },
+                )
+                is MusicSearchEntry.Browse -> SearchResultRow(
+                    title = entry.title,
+                    subtitle = entry.subtitle,
+                    type = when (entry.type) {
+                        MusicBrowseType.ALBUM -> "ALBUM"
+                        MusicBrowseType.ARTIST -> "ARTIS"
+                        MusicBrowseType.PLAYLIST -> "PLAYLIST"
+                        MusicBrowseType.OTHER -> "MUSIK"
+                    },
+                    icon = when (entry.type) {
+                        MusicBrowseType.ALBUM -> Icons.Default.Album
+                        MusicBrowseType.ARTIST -> Icons.Default.Groups
+                        MusicBrowseType.PLAYLIST -> Icons.Default.QueueMusic
+                        MusicBrowseType.OTHER -> Icons.Default.MusicNote
+                    },
+                    onOpen = { onOpenBrowse(entry) },
+                )
+            }
         }
     }
 }
