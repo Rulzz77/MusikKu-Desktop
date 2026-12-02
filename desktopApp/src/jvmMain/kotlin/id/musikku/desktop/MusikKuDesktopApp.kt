@@ -426,6 +426,22 @@ fun MusikKuDesktopApp() {
     // Restore a saved MPV output endpoint at startup. If a DAC was unplugged
     // or its Windows device ID changed, return to the system default safely.
     LaunchedEffect(audioEngine) {
+        val equalizerRestore = runCatching {
+            withContext(Dispatchers.IO) {
+                audioEngine.setEqualizer(appSettings.equalizerEnabled, appSettings.equalizerBands)
+            }
+        }
+        if (equalizerRestore.isFailure) {
+            updateSettings(
+                appSettings.copy(
+                    equalizerEnabled = false,
+                    equalizerBands = DesktopEqualizer.FLAT_GAINS,
+                ),
+                showFeedback = false,
+            )
+            playbackNotice = "Equalizer tersimpan tidak dapat diterapkan. Equalizer dinonaktifkan."
+        }
+
         val savedDevice = appSettings.audioOutputDevice
         if (savedDevice != DesktopAudioOutputDevice.DEFAULT_ID) {
             val restored = runCatching {
@@ -1254,6 +1270,14 @@ fun MusikKuDesktopApp() {
                                 },
                                 onAudioOutputDeviceChanged = { deviceId ->
                                     updateSettings(appSettings.copy(audioOutputDevice = deviceId))
+                                },
+                                onEqualizerSettingsChanged = { enabled, bands ->
+                                    updateSettings(
+                                        appSettings.copy(
+                                            equalizerEnabled = enabled,
+                                            equalizerBands = bands,
+                                        ),
+                                    )
                                 },
                                 onCreateBackup = ::createLibraryBackup,
                                 onRestoreBackup = ::selectLibraryBackupToRestore,
@@ -2660,6 +2684,7 @@ private fun SettingsPage(
     backupNotice: String?,
     onPreferencesChanged: (DesktopSettings) -> Unit,
     onAudioOutputDeviceChanged: (String) -> Boolean,
+    onEqualizerSettingsChanged: (Boolean, List<Float>) -> Boolean,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
 ) {
@@ -2737,6 +2762,12 @@ private fun SettingsPage(
             engine = audioEngine,
             selectedDeviceId = preferences.audioOutputDevice,
             onDeviceSelected = onAudioOutputDeviceChanged,
+        )
+        AudioEqualizerSettingsCard(
+            engine = audioEngine,
+            enabled = preferences.equalizerEnabled,
+            gains = preferences.equalizerBands,
+            onSettingsChanged = onEqualizerSettingsChanged,
         )
         Surface(color = RaisedSurface, shape = RoundedCornerShape(18.dp)) {
             Column(

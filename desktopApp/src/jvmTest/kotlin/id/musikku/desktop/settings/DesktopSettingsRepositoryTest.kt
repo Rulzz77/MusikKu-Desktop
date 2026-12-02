@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import id.musikku.desktop.DesktopAudioOutputDevice
+import id.musikku.desktop.DesktopEqualizer
 
 class DesktopSettingsRepositoryTest {
     @Test
@@ -36,6 +37,8 @@ class DesktopSettingsRepositoryTest {
                 autoMixEnabled = true,
                 crossfadeSeconds = 9,
                 audioOutputDevice = "wasapi/{0.0.0.00000000}.{a1b2}",
+                equalizerEnabled = true,
+                equalizerBands = listOf(4f, 2f, 1f, 0f, -1f, -2f, -1f, 0f, 2f, 3f),
             )
 
             repository.save(expected)
@@ -193,6 +196,58 @@ class DesktopSettingsRepositoryTest {
                 DesktopAudioOutputDevice.DEFAULT_ID,
                 DesktopSettingsRepository(file).load().audioOutputDevice,
             )
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsInvalidEqualizerBandCountAndGainValues() {
+        val repository = DesktopSettingsRepository(
+            Files.createTempDirectory("musikku-settings-invalid-equalizer").resolve("settings.json"),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(equalizerBands = List(9) { 0f }))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(equalizerBands = List(10) { 12.5f }))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            repository.save(DesktopSettings(equalizerBands = List(10) { Float.NaN }))
+        }
+    }
+
+    @Test
+    fun legacySettingsUseDisabledFlatEqualizerByDefault() {
+        val directory = Files.createTempDirectory("musikku-settings-legacy-equalizer")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":0.7,"startDestination":"Home","autoPlayNext":true}""",
+            )
+
+            val loaded = DesktopSettingsRepository(file).load()
+            assertFalse(loaded.equalizerEnabled)
+            assertEquals(DesktopEqualizer.FLAT_GAINS, loaded.equalizerBands)
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun malformedEqualizerBandArrayIsRejected() {
+        val directory = Files.createTempDirectory("musikku-settings-malformed-equalizer")
+        try {
+            val file = directory.resolve("settings.json")
+            Files.writeString(
+                file,
+                """{"schemaVersion":1,"preferredVolume":1.0,"startDestination":"Home","autoPlayNext":true,"equalizerEnabled":true,"equalizerBands":[0,0,0]}""",
+            )
+            assertFailsWith<IllegalArgumentException> {
+                DesktopSettingsRepository(file).load()
+            }
         } finally {
             directory.toFile().deleteRecursively()
         }
